@@ -12,8 +12,11 @@ import {
   neonCookieSecret,
   passwordProblem,
   sessionAllowed,
+  supabaseAnonKey,
+  supabaseUrl,
 } from "@/lib/auth/config";
 import { classify } from "@/lib/auth/neon-errors";
+import { classify as classifySupabase } from "@/lib/auth/supabase-errors";
 import { verifySignature, type Jwk } from "@/lib/auth/webhook";
 
 describe("auth mode", () => {
@@ -37,6 +40,27 @@ describe("auth mode", () => {
     );
     expect(neonAuthBaseUrl({ NEON_AUTH_BASE_URL: "http://a.b/auth" })).toBeNull();
     expect(neonAuthBaseUrl({ NEON_AUTH_BASE_URL: "not a url" })).toBeNull();
+  });
+  it("prefers Supabase over Neon Auth whenever both are set", () => {
+    const supa = {
+      SUPABASE_URL: "https://supabase.example.com",
+      SUPABASE_ANON_KEY: "x".repeat(40),
+    };
+    expect(authMode(supa)).toBe("supabase");
+    expect(authMode({ ...supa, NEON_AUTH_BASE_URL: "https://a.b/neondb/auth" })).toBe("supabase");
+    expect(authMode({ SUPABASE_URL: "https://supabase.example.com" })).toBe("none"); // no key yet
+  });
+  it("accepts only https Supabase addresses and trims the trailing slash", () => {
+    expect(supabaseUrl({ SUPABASE_URL: "https://supabase.example.com/" })).toBe(
+      "https://supabase.example.com",
+    );
+    expect(supabaseUrl({ SUPABASE_URL: "http://supabase.example.com" })).toBeNull();
+    expect(supabaseUrl({ SUPABASE_URL: "not a url" })).toBeNull();
+  });
+  it("only accepts a Supabase anon key that looks real", () => {
+    expect(supabaseAnonKey({ SUPABASE_ANON_KEY: "x".repeat(40) })).toBe("x".repeat(40));
+    expect(supabaseAnonKey({ SUPABASE_ANON_KEY: "short" })).toBeNull();
+    expect(supabaseAnonKey({})).toBeNull();
   });
 });
 
@@ -78,12 +102,18 @@ describe("first-run set-up code", () => {
 describe("sign-in configuration problems", () => {
   const base = "https://ep-x.neonauth.eu-west-2.aws.neon.tech/neondb/auth";
   it("names what's missing", () => {
-    expect(authProblem({ VERCEL: "1" })).toMatch(/NEON_AUTH_BASE_URL/);
+    expect(authProblem({ VERCEL: "1" })).toMatch(/SUPABASE_URL/);
     expect(authProblem({ NEON_AUTH_BASE_URL: base })).toMatch(/NEON_AUTH_COOKIE_SECRET/);
     expect(
       authProblem({ NEON_AUTH_BASE_URL: base, NEON_AUTH_COOKIE_SECRET: "x".repeat(32) }),
     ).toBeNull();
     expect(authProblem({ BILLIE_LOCAL_AUTH: "1" })).toBeNull();
+    expect(
+      authProblem({
+        SUPABASE_URL: "https://supabase.example.com",
+        SUPABASE_ANON_KEY: "x".repeat(40),
+      }),
+    ).toBeNull();
   });
   it("never derives the session secret from another secret", () => {
     expect(neonCookieSecret({ CRON_SECRET: "s".repeat(40) })).toBeNull();
@@ -137,6 +167,31 @@ describe("Neon Auth errors", () => {
   it("never passes upstream wording through", () => {
     expect(
       classify({ code: "x", message: "internal stack trace", status: 500 }).message,
+    ).not.toMatch(/stack/);
+  });
+});
+
+describe("Supabase Auth errors", () => {
+  it("maps upstream errors to plain cases", () => {
+    expect(classifySupabase({ code: "invalid_credentials", status: 400 }).code).toBe(
+      "invalid_credentials",
+    );
+    expect(classifySupabase({ code: "user_already_exists", status: 422 }).code).toBe("user_exists");
+    expect(classifySupabase({ code: "weak_password", status: 400 }).code).toBe("weak_password");
+    expect(classifySupabase({ code: "otp_expired", status: 403 }).code).toBe("invalid_token");
+    expect(classifySupabase({ code: "refresh_token_already_used", status: 401 }).code).toBe(
+      "invalid_token",
+    );
+    expect(classifySupabase({ code: "signup_disabled", status: 422 }).code).toBe("not_allowed");
+    expect(classifySupabase({ code: "over_request_rate_limit", status: 429 }).code).toBe(
+      "unavailable",
+    );
+    expect(classifySupabase({ status: 503 }).code).toBe("unavailable");
+    expect(classifySupabase({ code: "something_new", status: 500 }).code).toBe("unknown");
+  });
+  it("never passes upstream wording through", () => {
+    expect(
+      classifySupabase({ code: "x", message: "internal stack trace", status: 500 }).message,
     ).not.toMatch(/stack/);
   });
 });

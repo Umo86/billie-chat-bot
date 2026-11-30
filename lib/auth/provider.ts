@@ -23,7 +23,7 @@ export type AuthResult<T = undefined> =
   { ok: true; data: T } | { ok: false; code: AuthFailureCode; message: string };
 
 export interface AuthProvider {
-  readonly name: "neon" | "local" | "none";
+  readonly name: "supabase" | "neon" | "local" | "none";
   getSession(): Promise<AuthSession | null>;
   signIn(email: string, password: string): Promise<AuthResult<AuthUser>>;
   signUp(input: { email: string; password: string; name: string }): Promise<AuthResult<AuthUser>>;
@@ -42,14 +42,14 @@ const notConfigured: AuthProvider = {
     return {
       ok: false,
       code: "not_configured",
-      message: "Sign-in isn't set up (NEON_AUTH_BASE_URL).",
+      message: "Sign-in isn't set up (SUPABASE_URL/SUPABASE_ANON_KEY or NEON_AUTH_BASE_URL).",
     };
   },
   async signUp() {
     return {
       ok: false,
       code: "not_configured",
-      message: "Sign-in isn't set up (NEON_AUTH_BASE_URL).",
+      message: "Sign-in isn't set up (SUPABASE_URL/SUPABASE_ANON_KEY or NEON_AUTH_BASE_URL).",
     };
   },
   async signOut() {},
@@ -57,20 +57,22 @@ const notConfigured: AuthProvider = {
     return {
       ok: false,
       code: "not_configured",
-      message: "Sign-in isn't set up (NEON_AUTH_BASE_URL).",
+      message: "Sign-in isn't set up (SUPABASE_URL/SUPABASE_ANON_KEY or NEON_AUTH_BASE_URL).",
     };
   },
   async resetPassword() {
     return {
       ok: false,
       code: "not_configured",
-      message: "Sign-in isn't set up (NEON_AUTH_BASE_URL).",
+      message: "Sign-in isn't set up (SUPABASE_URL/SUPABASE_ANON_KEY or NEON_AUTH_BASE_URL).",
     };
   },
 };
 
 export async function authProvider(): Promise<AuthProvider> {
   switch (authMode()) {
+    case "supabase":
+      return (await import("./supabase")).supabaseProvider();
     case "neon":
       return (await import("./neon")).neonProvider();
     case "local":

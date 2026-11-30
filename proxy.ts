@@ -25,9 +25,39 @@ const NOT_FOUND = () =>
 type Middleware = (request: NextRequest) => Promise<NextResponse>;
 let neonMiddleware: Middleware | undefined;
 
+async function supabaseSession(request: NextRequest): Promise<NextResponse> {
+  let response = NextResponse.next({ request });
+  try {
+    const { createServerClient } = await import("@supabase/ssr");
+    const { supabaseAnonKey, supabaseUrl } = await import("@/lib/auth/config");
+    const url = supabaseUrl();
+    const key = supabaseAnonKey();
+    if (!url || !key) return NextResponse.next();
+    const supabase = createServerClient(url, key, {
+      cookies: {
+        getAll: () => request.cookies.getAll(),
+        setAll(list) {
+          for (const { name, value } of list) request.cookies.set(name, value);
+          response = NextResponse.next({ request });
+          for (const { name, value, options } of list) response.cookies.set(name, value, options);
+        },
+      },
+    });
+    // Revalidates and, if the access token has gone stale, refreshes it,
+    // writing the new cookies into the response above.
+    await supabase.auth.getUser();
+  } catch (err) {
+    console.error("session refresh failed", err instanceof Error ? err.message : err);
+    return NextResponse.next();
+  }
+  return response;
+}
+
 async function staffSession(request: NextRequest): Promise<NextResponse> {
-  // Not set up yet (e.g. NEON_AUTH_COOKIE_SECRET missing): the sign-in pages say what to add.
-  if (authMode() !== "neon" || authProblem()) return NextResponse.next();
+  const mode = authMode();
+  // Not set up yet (e.g. a secret missing): the sign-in pages say what to add.
+  if (mode === "none" || mode === "local" || authProblem()) return NextResponse.next();
+  if (mode === "supabase") return supabaseSession(request);
   let response: NextResponse;
   try {
     if (!neonMiddleware) {

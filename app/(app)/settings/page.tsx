@@ -159,20 +159,22 @@ export default async function SettingsPage({
         name: "Database",
         ok: Boolean(dbUrl),
         detail: dbUrl
-          ? `${isNeon(dbUrl) ? "Neon Postgres" : "Postgres"} · ${describeDatabase(dbUrl)}`
+          ? `${isNeon(dbUrl) ? "Neon Postgres" : authMode() === "supabase" ? "Supabase Postgres" : "Postgres"} · ${describeDatabase(dbUrl)}`
           : "Not set up",
         vars: "DATABASE_URL, DIRECT_DATABASE_URL",
       },
       {
         name: "Sign-in",
-        ok: authMode() === "neon",
+        ok: authMode() === "supabase" || authMode() === "neon",
         detail:
-          authMode() === "neon"
-            ? "Neon Auth"
-            : authMode() === "local"
-              ? "Test stand-in (not for real use)"
-              : "Not set up",
-        vars: "NEON_AUTH_BASE_URL",
+          authMode() === "supabase"
+            ? "Supabase Auth"
+            : authMode() === "neon"
+              ? "Neon Auth"
+              : authMode() === "local"
+                ? "Test stand-in (not for real use)"
+                : "Not set up",
+        vars: "SUPABASE_URL, SUPABASE_ANON_KEY",
       },
       {
         name: "Claude (answers and drafts)",

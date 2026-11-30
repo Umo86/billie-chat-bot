@@ -2,8 +2,8 @@
  * Sign-in configuration: pure functions of the environment (tested in
  * tests/unit/auth-config.test.ts).
  *
- * Who someone is (email and password) is Neon Auth's job: Neon's managed
- * Better Auth, with its users in the neon_auth schema of our database. What
+ * Who someone is (email and password) is the auth provider's job: Supabase
+ * Auth (GoTrue, self-hosted) or, while that's being set up, Neon Auth. What
  * they may do in Billie (role, suspended or not) is ours, in the users table.
  */
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
@@ -20,15 +20,17 @@ export const MIN_PASSWORD = 10;
  */
 export const LINK_GRACE_MS = 60_000;
 
-export type AuthMode = "neon" | "local" | "none";
+export type AuthMode = "supabase" | "neon" | "local" | "none";
 
 /**
- * "neon" whenever NEON_AUTH_BASE_URL is set (always, on a deployment).
- * "local" is an in-memory stand-in for automated tests and offline work
- * (BILLIE_LOCAL_AUTH=1), refused on Vercel so it can never run in
- * production. Otherwise sign-in isn't set up.
+ * "supabase" whenever SUPABASE_URL and SUPABASE_ANON_KEY are both set (the
+ * target, once the VPS is wired up). "neon" whenever NEON_AUTH_BASE_URL is
+ * set instead. "local" is an in-memory stand-in for automated tests and
+ * offline work (BILLIE_LOCAL_AUTH=1), refused on Vercel so it can never run
+ * in production. Otherwise sign-in isn't set up.
  */
 export function authMode(env: Env = process.env): AuthMode {
+  if (supabaseUrl(env) && supabaseAnonKey(env)) return "supabase";
   if (env.NEON_AUTH_BASE_URL?.trim()) return "neon";
   if (env.BILLIE_LOCAL_AUTH === "1" && !env.VERCEL) return "local";
   return "none";
@@ -44,6 +46,30 @@ export function neonAuthBaseUrl(env: Env = process.env): string | null {
   } catch {
     return null;
   }
+}
+
+/** The https address of the Supabase project (its own domain, not supabase.com). */
+export function supabaseUrl(env: Env = process.env): string | null {
+  const raw = env.SUPABASE_URL?.trim();
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== "https:") return null;
+    return url.toString().replace(/\/+$/, "");
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The project's anon (public) key. Every call our server makes is still on
+ * the server, behind a session cookie; this key alone grants nothing by
+ * itself. No service-role key is needed: Billie never calls Supabase's
+ * admin API.
+ */
+export function supabaseAnonKey(env: Env = process.env): string | null {
+  const key = env.SUPABASE_ANON_KEY?.trim();
+  return key && key.length > 20 ? key : null;
 }
 
 /**
@@ -70,9 +96,9 @@ export function neonCookieSecret(env: Env = process.env): string | null {
 /** What's missing for sign-in to work, in words for the sign-in page; null when ready. */
 export function authProblem(env: Env = process.env): string | null {
   const mode = authMode(env);
-  if (mode === "local") return null;
+  if (mode === "local" || mode === "supabase") return null;
   if (mode === "none")
-    return "Sign-in isn't set up yet: add NEON_AUTH_BASE_URL in Vercel, then redeploy.";
+    return "Sign-in isn't set up yet: add SUPABASE_URL and SUPABASE_ANON_KEY in Vercel, then redeploy.";
   if (!neonAuthBaseUrl(env)) return "NEON_AUTH_BASE_URL must be the https Auth URL from Neon.";
   if (!neonCookieSecret(env))
     return "Add NEON_AUTH_COOKIE_SECRET in Vercel (32 or more random characters), then redeploy.";

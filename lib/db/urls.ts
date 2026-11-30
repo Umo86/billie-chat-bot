@@ -26,12 +26,15 @@ export function migrationDatabaseUrl(env: Env = process.env): string | null {
  * node-postgres treats sslmode=require (what Neon's strings carry) as
  * verify-full and warns about it on every start; say verify-full outright.
  * Neon's certificates are publicly trusted, so full verification works.
+ * Only for Neon: a self-hosted database (Supabase on someone's own VPS,
+ * say) may have a certificate that doesn't verify against a public CA, so
+ * its own sslmode is left exactly as given.
  */
 export function normaliseSsl(url: string): string {
   try {
     const u = new URL(url);
     const mode = u.searchParams.get("sslmode");
-    if (mode && ["require", "prefer", "verify-ca"].includes(mode))
+    if (isNeon(url) && mode && ["require", "prefer", "verify-ca"].includes(mode))
       u.searchParams.set("sslmode", "verify-full");
     return u.toString();
   } catch {

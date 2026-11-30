@@ -19,7 +19,8 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "tsx lib/db/migrate.ts"
+    "db:migrate": "tsx lib/db/migrate.ts",
+    "migrate-auth-to-supabase": "tsx scripts/migrate-auth-to-supabase.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.1.0",
@@ -32,6 +33,8 @@
     "@radix-ui/react-label": "2.1.17",
     "@radix-ui/react-slot": "1.5.0",
     "@radix-ui/react-switch": "1.4.1",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.120.0",
     "@vercel/blob": "2.8.2",
     "@vercel/functions": "3.10.3",
     "class-variance-authority": "0.7.1",
