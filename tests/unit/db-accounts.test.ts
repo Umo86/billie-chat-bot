@@ -2,7 +2,9 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
-import { users } from "@/lib/db/schema";
+import { invitations, users } from "@/lib/db/schema";
+import { hashToken, newToken } from "@/lib/chat/token";
+import { INVITE_DAYS } from "@/lib/auth/config";
 import {
   acceptInvitation,
   changeRole,
@@ -107,3 +109,25 @@ describe.skipIf(!hasDb)("invitations follow their sender's rights", () => {
     expect(await invitationForToken(tokenOf(b.link))).toBeNull();
   });
 });
+
+describe.skipIf(!hasDb)(
+  "re-bootstrap links with no sender (scripts/migrate-auth-to-supabase.ts)",
+  () => {
+    it("lets a non-admin accept a link with invitedBy left null", async () => {
+      const agent = await makeUser("agent");
+      const token = newToken();
+      await db.insert(invitations).values({
+        email: agent.email,
+        fullName: agent.name,
+        role: agent.role,
+        tokenHash: hashToken(token),
+        invitedBy: null,
+        expiresAt: new Date(Date.now() + INVITE_DAYS * 86_400_000),
+      });
+      const id = await acceptInvitation(token, authUser(agent.email), new Date());
+      expect(id).toBe(agent.id);
+      const row = await db.query.users.findFirst({ where: eq(users.id, id) });
+      expect(row?.role).toBe("agent");
+    });
+  },
+);
