@@ -248,7 +248,8 @@ GitHub Actions runs all of these on every push (`.github/workflows/ci.yml`).
    (`/api/webhooks/neon-auth`, event `user.before_create`) so only invited
    people can create a sign-in at all.
 5. Scheduled work runs on Vercel Cron (`vercel.json`, Vercel Pro): every
-   minute it checks the event mailboxes and retries failed jobs; once a day
+   15 minutes it checks the event mailboxes and retries failed jobs (not
+   every minute, so the Neon database can sleep when nobody is using Billie); once a day
    it runs retention, re-reads web pages and sends Monday's summary. Most
    work doesn't wait for either: it starts straight after the request that
    asked for it.

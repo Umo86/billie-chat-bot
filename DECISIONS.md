@@ -65,8 +65,11 @@ sleeps. Transactions and row locks (`FOR UPDATE`) work normally.
 Reading files, drafting emails, alerts and WhatsApp replies run as jobs
 (`FOR UPDATE SKIP LOCKED`, leases, retries with backoff, de-duplication).
 Each request that queues work starts it straight after the response
-(`after()`); Vercel Cron (Pro) sweeps every minute as a safety net and
-checks the event mailboxes. No extra service to run or pay for.
+(`after()`); Vercel Cron (Pro) sweeps every 15 minutes as a safety net and
+checks the event mailboxes. Not every minute: a sweep that often keeps the
+Neon compute awake around the clock and used up the free plan's monthly
+hours in November 2026. A live chat's five-minute wait is checked by the
+widget's own poll instead. No extra service to run or pay for.
 
 A job whose worker is stopped mid-way (a function's time limit) is taken
 again when its lease runs out, but only while it has tries left; on its
@@ -84,7 +87,7 @@ to the event mailboxes with Exchange RBAC for Applications, so Billie can't
 open anyone else's mail. Only admins connect a mailbox or a Teams link,
 because everyone on the team then sees that mailbox's emails in Billie.
 
-- **Sync**: a Graph delta query per mailbox, every minute, a few mailboxes
+- **Sync**: a Graph delta query per mailbox, every 15 minutes, a few mailboxes
   at a time. Billie drafts only mail that arrives after it starts reading
   (its first sync, or being switched back on), so connecting a mailbox
   doesn't draft its backlog. The delta query also returns old mail when

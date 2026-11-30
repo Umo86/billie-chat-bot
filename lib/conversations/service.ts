@@ -1007,7 +1007,7 @@ export async function closeConversation(actor: Actor, conversationId: string): P
   });
 }
 
-/** Is any live chat still waiting for the team after WAIT_MINUTES? (A cheap look, every minute.) */
+/** Is any live chat still waiting for the team after WAIT_MINUTES? (A cheap look, every sweep.) */
 export async function hasExpiredWaiting(now = new Date()): Promise<boolean> {
   const cutoff = new Date(now.getTime() - WAIT_MINUTES * 60_000);
   const [row] = await db

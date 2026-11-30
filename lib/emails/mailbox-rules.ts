@@ -140,9 +140,9 @@ export function mailboxProblem(err: unknown): string {
   if (err instanceof MicrosoftSignInError)
     return "Billie couldn't sign in to Microsoft 365. Check MS_TENANT_ID, MS_CLIENT_ID and MS_CLIENT_SECRET in Vercel. The client secret may have expired.";
   if (err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError"))
-    return "Microsoft 365 didn't answer in time. Billie tries again every minute.";
+    return "Microsoft 365 didn't answer in time. Billie tries again in a few minutes.";
   if (!(err instanceof GraphError))
-    return "Billie couldn't reach this mailbox. It tries again every minute.";
+    return "Billie couldn't reach this mailbox. It tries again in a few minutes.";
   const code = err.code.toLowerCase();
   if (err.status === 401 || err.status === 403 || code.includes("accessdenied"))
     return "Billie isn't allowed into this mailbox yet. Ask IT to add it to the mailboxes Billie may use (Settings → Connections has the steps).";
@@ -158,8 +158,8 @@ export function mailboxProblem(err: unknown): string {
     return "Microsoft 365 can't find this mailbox. Check the address, and that it's a mailbox in Exchange Online.";
   if (err.status === 429)
     return "Microsoft 365 asked Billie to slow down. It tries again in a minute.";
-  if (err.status >= 500) return "Microsoft 365 had a problem. Billie tries again every minute.";
-  return "Microsoft 365 turned the request down. Billie tries again every minute.";
+  if (err.status >= 500) return "Microsoft 365 had a problem. Billie tries again in a few minutes.";
+  return "Microsoft 365 turned the request down. Billie tries again in a few minutes.";
 }
 
 /** The most of the earlier thread that goes with an email to Claude, for context. */

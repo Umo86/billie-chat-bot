@@ -18,6 +18,7 @@ import {
   ChatError,
   cancelDetails,
   cleanContact,
+  expireWaiting,
   handover,
   rateMessage,
   requestOffered,
@@ -28,7 +29,7 @@ import {
   visitorMessage,
   visitorUpdates,
 } from "@/lib/conversations/service";
-import type { HandoverReason } from "@/lib/conversations/handover";
+import { waitRunOut, type HandoverReason } from "@/lib/conversations/handover";
 import { cleanAnswers, cleanOrder, contactFor, orderAnswers } from "@/lib/requests/rules";
 import { taskExhibitor, typesFor } from "@/lib/requests/tasks";
 import {
@@ -137,8 +138,13 @@ export async function GET(request: Request, ctx: Ctx): Promise<Response> {
     if (action !== "messages") return problem(404, "Not found.");
     const found = await chatBot(slug, url.searchParams.get("channel"));
     if (found instanceof Response) return found;
-    const conversation = await callerConversation(request, found.bot);
+    let conversation = await callerConversation(request, found.bot);
     if (!conversation) return problem(404, "This chat has ended. Start a new one.");
+    // Nobody from the team answered in time: the details form now, not at the next sweep.
+    if (waitRunOut(conversation)) {
+      await expireWaiting();
+      conversation = (await callerConversation(request, found.bot)) ?? conversation;
+    }
     const afterRaw = url.searchParams.get("after");
     const after = afterRaw && !Number.isNaN(Date.parse(afterRaw)) ? new Date(afterRaw) : null;
     return json(await visitorUpdates(found.bot, conversation, after));

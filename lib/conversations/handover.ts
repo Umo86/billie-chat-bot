@@ -46,6 +46,22 @@ export function handoverRoute(withinHours: boolean): "live" | "details" {
 /** A live chat nobody has answered in this long gets the details form instead. */
 export const WAIT_MINUTES = 5;
 
+/**
+ * Has this chat waited for the team longer than WAIT_MINUTES? (pure) The
+ * widget's poll asks, so an unanswered chat gets the details form on time
+ * even between the background sweeps.
+ */
+export function waitRunOut(
+  c: { status: string; handoverAt: Date | null },
+  now = new Date(),
+): boolean {
+  return (
+    c.status === "waiting" &&
+    c.handoverAt !== null &&
+    now.getTime() - c.handoverAt.getTime() > WAIT_MINUTES * 60_000
+  );
+}
+
 export const WAITED_LINE =
   "Sorry, nobody from the team is free right now. Leave your details and they'll get back to you.";
 

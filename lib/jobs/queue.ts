@@ -10,7 +10,7 @@ import { safeError } from "@/lib/errors";
  * one) under a lease; a worker that dies leaves the lease to run out and the
  * job is retried. Failures back off exponentially; after max attempts the
  * job stays "failed" for a person to see. Work is kicked straight after the
- * request that queued it (lib/jobs/kick.ts) and swept every minute by
+ * request that queued it (lib/jobs/kick.ts) and swept every 15 minutes by
  * Vercel Cron (/api/cron/jobs).
  */
 export type JobKind =
