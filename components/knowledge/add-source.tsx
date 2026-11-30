@@ -23,21 +23,36 @@ import {
 
 type Tab = "file" | "text" | "qa" | "web";
 
-/** Under this size a file goes through the server action; above it, straight to Blob. */
+/** Under this size a file goes through the server action; above it, straight to Blob or R2. */
 const DIRECT_LIMIT = 4 * 1024 * 1024;
+
+/** Where files are kept (storageBackend() on the server). */
+type Backend = "r2" | "vercel-blob" | "local" | "none";
+
+/** Content types by extension, for browsers that leave a file's type blank. */
+const TYPES: Record<string, string> = {
+  pdf: "application/pdf",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  csv: "text/csv",
+  txt: "text/plain",
+  md: "text/markdown",
+  html: "text/html",
+  htm: "text/html",
+};
 
 export function AddSource({
   kbId,
   accept,
   maxBytes,
-  blobUploads,
+  backend,
   filesOff = false,
 }: {
   kbId: string;
   accept: string[];
   maxBytes: number;
-  blobUploads: boolean;
-  /** True when no file storage is set up (Vercel Blob missing on a deployment). */
+  backend: Backend;
+  /** True when no file storage is set up (Vercel Blob or the R2 bucket missing on a deployment). */
   filesOff?: boolean;
 }) {
   const [tab, setTab] = useState<Tab>(filesOff ? "text" : "file");
@@ -88,11 +103,11 @@ export function AddSource({
       {tab === "file" && filesOff ? (
         <Note tone="warn">
           File uploads need somewhere to keep the files. An admin can add Vercel Blob to the project
-          (Vercel → Storage → Blob), then reload this page. Until then, paste the text or add web
-          pages.
+          (Vercel → Storage → Blob), or bind the R2 bucket as FILES on Cloudflare, then reload this
+          page. Until then, paste the text or add web pages.
         </Note>
       ) : tab === "file" ? (
-        <FileDrop kbId={kbId} accept={accept} maxBytes={maxBytes} blobUploads={blobUploads} />
+        <FileDrop kbId={kbId} accept={accept} maxBytes={maxBytes} backend={backend} />
       ) : tab === "text" ? (
         <PasteText kbId={kbId} />
       ) : tab === "qa" ? (
@@ -104,17 +119,45 @@ export function AddSource({
   );
 }
 
+/** PUTs a file to the R2 upload route, reporting progress; resolves to its pathname. */
+function putToR2(file: File, type: string, onPct: (pct: number) => void): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    const qs = new URLSearchParams({ name: file.name, type });
+    xhr.open("PUT", `/api/files/upload?${qs.toString()}`);
+    xhr.setRequestHeader("Content-Type", type);
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onPct(Math.round((e.loaded / e.total) * 100));
+    };
+    xhr.onload = () => {
+      let body: { pathname?: string; error?: string } = {};
+      try {
+        body = JSON.parse(xhr.responseText) as typeof body;
+      } catch {
+        // Not JSON: fall through to the generic message.
+      }
+      if (xhr.status >= 200 && xhr.status < 300 && body.pathname) resolve(body.pathname);
+      else reject(new UploadRefused(body.error ?? `${file.name} couldn't be uploaded. Try again.`));
+    };
+    xhr.onerror = () => reject(new Error("network error"));
+    xhr.send(file);
+  });
+}
+
+class UploadRefused extends Error {}
+
 function FileDrop({
   kbId,
   accept,
   maxBytes,
-  blobUploads,
+  backend,
 }: {
   kbId: string;
   accept: string[];
   maxBytes: number;
-  blobUploads: boolean;
+  backend: Backend;
 }) {
+  const blobUploads = backend === "vercel-blob" || backend === "r2";
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState<{ name: string; pct: number } | null>(null);
@@ -139,7 +182,24 @@ function FileDrop({
     }
     setBusy({ name: file.name, pct: 0 });
     try {
-      if (blobUploads && file.size > DIRECT_LIMIT) {
+      if (backend === "r2" && file.size > DIRECT_LIMIT) {
+        const type = file.type || TYPES[ext.slice(1)] || "application/octet-stream";
+        const pathname = await putToR2(file, type, (pct) => setBusy({ name: file.name, pct }));
+        const r = await registerUploadAction({
+          kbId,
+          pathname,
+          name: file.name,
+          size: file.size,
+          type,
+          store: "r2",
+        });
+        if (!r.ok) {
+          toast.error(r.error);
+          return null;
+        }
+        return r.data?.id ?? null;
+      }
+      if (backend === "vercel-blob" && file.size > DIRECT_LIMIT) {
         const { upload } = await import("@vercel/blob/client");
         const safe = file.name
           .normalize("NFKD")
@@ -176,7 +236,11 @@ function FileDrop({
       return r.data?.id ?? null;
     } catch (err) {
       console.error(err);
-      toast.error(`${file.name} couldn't be uploaded. Try again.`);
+      toast.error(
+        err instanceof UploadRefused
+          ? err.message
+          : `${file.name} couldn't be uploaded. Try again.`,
+      );
       return null;
     } finally {
       setBusy(null);

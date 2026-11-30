@@ -21,7 +21,7 @@ import { answerGap, dismissGap, setKnowledgeBaseDeleted } from "@/lib/knowledge/
 import { passagesOf, sourceStatuses } from "@/lib/knowledge/queries";
 import { latestCheck, requestCheck } from "@/lib/knowledge/check";
 import { fileKind, MAX_FILE_BYTES } from "@/lib/knowledge/files";
-import { putFile, storedBlobSize } from "@/lib/storage";
+import { putFile, storageBackend, storedBlobSize } from "@/lib/storage";
 import { UserError } from "@/lib/errors";
 import { assertOnBot, assertOnBotOf } from "@/lib/auth/bots";
 import { dismissLearning, saveLearning } from "@/lib/emails/learn";
@@ -222,7 +222,7 @@ export async function uploadFileAction(form: FormData): Promise<ActionResult<{ i
   }
 }
 
-/** Big files went straight from the browser to Vercel Blob; this records them. */
+/** Big files went straight from the browser to Vercel Blob or R2; this records them. */
 export async function registerUploadAction(input: unknown) {
   const schema = z.object({
     kbId: z.uuid(),
@@ -234,18 +234,23 @@ export async function registerUploadAction(input: unknown) {
     name: z.string().min(1).max(255),
     size: z.number().int().positive().max(MAX_FILE_BYTES),
     type: z.string().max(200),
+    /** Where the browser put it: Vercel Blob (the default) or Cloudflare R2. */
+    store: z.enum(["blob", "r2"]).default("blob"),
   });
   return runAction("knowledge.edit", schema, input, async (actor, d) => {
     if (!fileKind(d.name, d.type))
       throw new UserError("Billie reads PDF, Word (.docx), Excel (.xlsx), CSV and text files.");
     await assertOnBotOf(actor, "knowledge.edit", "kb", d.kbId);
+    const backend = storageBackend();
+    if ((d.store === "r2") !== (backend === "r2"))
+      throw new UserError(`${d.name} didn't finish uploading. Reload the page and try again.`);
     // Trust the store, not the browser: the file must really be there.
     const size = await storedBlobSize(d.pathname);
     if (size === null) throw new UserError(`${d.name} didn't finish uploading. Try again.`);
     const id = await addSource(actor, d.kbId, {
       kind: "file",
       name: d.name,
-      fileKey: `blob:${d.pathname}`,
+      fileKey: `${d.store}:${d.pathname}`,
       size,
       mimeType: d.type || "application/octet-stream",
     });

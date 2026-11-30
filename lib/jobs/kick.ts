@@ -1,4 +1,5 @@
 import "server-only";
+import { onCloudflare } from "@/lib/platform";
 
 /**
  * Start working on queued jobs straight after the current response is sent
@@ -12,7 +13,11 @@ export async function kickJobs(opts: { long?: boolean } = {}): Promise<void> {
     const { after } = await import("next/server");
     after(async () => {
       const { runJobsNow } = await import("./run");
-      await runJobsNow({ budgetMs: 55_000, long: opts.long });
+      // On Cloudflare, work after a response stops 30 seconds later: long jobs wait for the
+      // cron sweep there, which has 15 minutes (docs/cloudflare.md).
+      await runJobsNow(
+        onCloudflare() ? { budgetMs: 22_000 } : { budgetMs: 55_000, long: opts.long },
+      );
     });
   } catch {
     // Not inside a request: nothing to schedule.
@@ -35,7 +40,7 @@ export async function sweepWhileBusy(now = Date.now()): Promise<void> {
     const { after } = await import("next/server");
     after(async () => {
       const { runJobsNow } = await import("./run");
-      await runJobsNow({ budgetMs: 25_000 });
+      await runJobsNow({ budgetMs: onCloudflare() ? 20_000 : 25_000 });
     });
   } catch {
     // Not inside a request.

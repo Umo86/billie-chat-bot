@@ -6,7 +6,11 @@ import { latestCheck } from "@/lib/knowledge/check";
 import { sourcesFor } from "@/lib/knowledge/queries";
 import { websitesFor } from "@/lib/knowledge/websites";
 import { WebsiteList } from "@/components/knowledge/website-list";
-import { ACCEPTED_EXTENSIONS, MAX_FILE_BYTES } from "@/lib/knowledge/files";
+import {
+  ACCEPTED_EXTENSIONS,
+  CLOUDFLARE_MAX_FILE_BYTES,
+  MAX_FILE_BYTES,
+} from "@/lib/knowledge/files";
 import { storageBackend } from "@/lib/storage";
 
 /**
@@ -41,15 +45,15 @@ export async function KnowledgeWorkspace({
             kbId={kbId}
             accept={ACCEPTED_EXTENSIONS}
             maxBytes={0}
-            blobUploads={false}
+            backend={storage}
             filesOff
           />
         ) : (
           <AddSource
             kbId={kbId}
             accept={ACCEPTED_EXTENSIONS}
-            maxBytes={MAX_FILE_BYTES}
-            blobUploads={storage === "vercel-blob"}
+            maxBytes={storage === "r2" ? CLOUDFLARE_MAX_FILE_BYTES : MAX_FILE_BYTES}
+            backend={storage}
           />
         )
       ) : null}

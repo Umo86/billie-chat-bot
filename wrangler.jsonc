@@ -1,0 +1,35 @@
+// Billie on Cloudflare Workers (docs/cloudflare.md). Secrets (API keys, the
+// cron secret, Neon Auth) are set in the dashboard or with `wrangler secret
+// put`, never here.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "billie",
+  "main": "cloudflare/worker.ts",
+  "compatibility_date": "2026-11-16",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  // Reading big files and the knowledge check need more than the default 30 s of CPU.
+  "limits": { "cpu_ms": 300000 },
+  // Run near the database (London) rather than near each visitor: most requests make several queries.
+  "placement": { "mode": "smart" },
+  "observability": { "enabled": true },
+  // The sweep every 15 minutes (not every minute: that kept Neon's compute
+  // awake around the clock and used up its free-plan quota — see DECISIONS.md),
+  // the daily jobs at 05:00 UTC.
+  "triggers": { "crons": ["*/15 * * * *", "0 5 * * *"] },
+  // Postgres through Hyperdrive, with query caching OFF (chats must see new messages at once).
+  // Create it with: npx wrangler hyperdrive create billie-db --connection-string="<direct Postgres URL>" --caching-disabled
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "REPLACE_WITH_HYPERDRIVE_ID",
+      "localConnectionString": "postgres://postgres:postgres@localhost:5432/billie_e2e",
+    },
+  ],
+  // Uploaded files (knowledge sources). Create it with: npx wrangler r2 bucket create billie-files
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "billie-files" }],
+  "vars": {
+    "APP_ENV": "production",
+    "NEXT_PUBLIC_APP_URL": "REPLACE_WITH_APP_ADDRESS",
+  },
+}

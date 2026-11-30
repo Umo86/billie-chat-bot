@@ -3,6 +3,7 @@ import { lookup as dnsLookup } from "node:dns";
 import http from "node:http";
 import https from "node:https";
 import net from "node:net";
+import { onCloudflare } from "@/lib/platform";
 
 /**
  * Fetching a web page for the knowledge base, safely. Staff type the
@@ -135,11 +136,15 @@ function safeLookup(
 }
 
 type Fetched = { url: string; contentType: string; body: string };
+type Once = { status: number; location?: string; contentType: string; body: Buffer };
+
+const USER_AGENT = "BillieBot/1.0 (+knowledge base reader)";
 
 function getOnce(
   url: URL,
   accept = "text/html,application/xhtml+xml,text/plain;q=0.9",
-): Promise<{ status: number; location?: string; contentType: string; body: Buffer }> {
+): Promise<Once> {
+  if (onCloudflare()) return getOnceWorkers(url, accept);
   return new Promise((resolve, reject) => {
     const mod = url.protocol === "https:" ? https : http;
     const req = mod.get(
@@ -147,7 +152,7 @@ function getOnce(
       {
         lookup: safeLookup as unknown as typeof dnsLookup,
         headers: {
-          "user-agent": "BillieBot/1.0 (+knowledge base reader)",
+          "user-agent": USER_AGENT,
           accept,
         },
         timeout: TIMEOUT_MS,
@@ -213,6 +218,63 @@ function getOnce(
         );
     });
   });
+}
+
+/**
+ * One GET on Cloudflare Workers. There is no DNS lookup or socket to hook
+ * there, but outgoing fetch() runs on Cloudflare's edge and has no route into
+ * private networks or cloud metadata. checkUrl() still refuses private
+ * hostnames and IP literals, and fetchPage() runs it on every redirect,
+ * which is followed by hand ("manual") so each hop is checked. Same result
+ * shape, limits and messages as the Node path.
+ */
+async function getOnceWorkers(url: URL, accept: string): Promise<Once> {
+  const tooSlow = () => new UnsafeUrlError("That page took too long to load.");
+  const isAbort = (err: unknown) =>
+    err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
+  let res: Response;
+  try {
+    res = await fetch(url.toString(), {
+      redirect: "manual",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      headers: { "user-agent": USER_AGENT, accept },
+    });
+  } catch (err) {
+    if (isAbort(err)) throw tooSlow();
+    throw new UnsafeUrlError("That page couldn't be loaded.");
+  }
+  const status = res.status;
+  const location = res.headers.get("location");
+  if (status >= 300 && status < 400 && location) {
+    await res.body?.cancel().catch(() => {});
+    return { status, location, contentType: "", body: Buffer.alloc(0) };
+  }
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  if (res.body) {
+    const reader = res.body.getReader();
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > MAX_BYTES) {
+          await reader.cancel().catch(() => {});
+          throw new UnsafeUrlError("That page is over 5 MB.");
+        }
+        chunks.push(value);
+      }
+    } catch (err) {
+      if (err instanceof UnsafeUrlError) throw err;
+      if (isAbort(err)) throw tooSlow();
+      throw new UnsafeUrlError("That page couldn't be loaded.");
+    }
+  }
+  return {
+    status,
+    contentType: res.headers.get("content-type") ?? "",
+    body: Buffer.concat(chunks),
+  };
 }
 
 /** What each kind of fetch may come back as. */

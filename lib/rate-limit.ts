@@ -1,4 +1,5 @@
 import "server-only";
+import { isProduction } from "@/lib/platform";
 import { createHmac } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { db, query } from "@/lib/db/client";
@@ -82,7 +83,7 @@ export async function consume(
 
 /** Never blocks when the limiter itself is down: a database blip shouldn't stop chats. */
 export async function allow(raw: string, rule: Rule): Promise<boolean> {
-  if (process.env.RATE_LIMIT === "off" && process.env.VERCEL_ENV !== "production") return true;
+  if (process.env.RATE_LIMIT === "off" && !isProduction()) return true;
   try {
     return (await consume(raw, rule)).allowed;
   } catch (err) {

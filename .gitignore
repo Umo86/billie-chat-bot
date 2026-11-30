@@ -25,3 +25,8 @@ tests/e2e/.files/
 .DS_Store
 *.pem
 .vercel
+
+# Cloudflare build output and local secrets
+.open-next
+.wrangler
+.dev.vars*

@@ -23,7 +23,8 @@ export {
   MAX_SOURCE_CHARS,
   type FileKind,
 } from "./files";
-import { fileKind, MAX_FILE_BYTES, MAX_SOURCE_CHARS } from "./files";
+import { CLOUDFLARE_MAX_FILE_BYTES, fileKind, MAX_FILE_BYTES, MAX_SOURCE_CHARS } from "./files";
+import { onCloudflare } from "@/lib/platform";
 
 function clean(text: string): string {
   return text
@@ -104,7 +105,17 @@ async function docxSegments(bytes: Buffer): Promise<Segment[]> {
   const mammoth = (await import("mammoth")).default;
   let html: string;
   try {
-    ({ value: html } = await mammoth.convertToHtml({ buffer: bytes }));
+    // On Workers the bundle uses mammoth's browser build, which takes an ArrayBuffer.
+    ({ value: html } = await mammoth.convertToHtml(
+      onCloudflare()
+        ? {
+            arrayBuffer: bytes.buffer.slice(
+              bytes.byteOffset,
+              bytes.byteOffset + bytes.byteLength,
+            ) as ArrayBuffer,
+          }
+        : { buffer: bytes },
+    ));
   } catch {
     throw new UnreadableFileError(
       "This file couldn't be opened as a Word document (.docx). Check it opens in Word, then upload it again.",
@@ -189,6 +200,12 @@ export async function extractFile(
   name: string,
   mime: string | null | undefined,
 ): Promise<Segment[]> {
+  // Workers have 128 MB of memory: a big PDF would run out of it (docs/cloudflare.md).
+  if (onCloudflare() && bytes.length > CLOUDFLARE_MAX_FILE_BYTES) {
+    throw new UnreadableFileError(
+      `This file is over ${CLOUDFLARE_MAX_FILE_BYTES / 1024 / 1024} MB, too big for Billie to read in one go. Split it into smaller files, then upload those.`,
+    );
+  }
   if (bytes.length > MAX_FILE_BYTES) {
     throw new UnreadableFileError(
       "This file is over 50 MB. Split it, or upload the sections people ask about.",

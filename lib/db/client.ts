@@ -1,36 +1,64 @@
-import { attachDatabasePool } from "@vercel/functions";
 import type { SQL } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import * as schema from "./schema";
 import { appDatabaseUrl, normaliseSsl } from "./urls";
+import { cloudflareContext, onCloudflare } from "@/lib/platform";
 
 /**
- * Server-only Postgres client, following Neon's guidance for Vercel Fluid
- * compute: node-postgres over TCP with a connection pool, registered with
+ * Server-only Postgres client.
+ *
+ * On Vercel (Node.js), following Neon's guidance for Fluid compute:
+ * node-postgres over TCP with one connection pool, registered with
  * attachDatabasePool so idle connections close before the function is
- * suspended (it does nothing outside Vercel). The pool is made on first use,
- * so importing this module during `next build` without a database is harmless.
+ * suspended (it does nothing outside Vercel).
+ *
+ * On Cloudflare Workers, connections go through Hyperdrive (which keeps the
+ * real pool to Postgres) and a Worker can't use a connection made during
+ * another request, so each request gets its own small pool, kept for that
+ * request only (docs/cloudflare.md).
+ *
+ * Either way the pool is made on first use, so importing this module during
+ * `next build` without a database is harmless.
  */
 type DrizzleDb = ReturnType<typeof drizzle<typeof schema>>;
+type Instance = { db: DrizzleDb; pool: Pool };
 
-let instance: { db: DrizzleDb; pool: Pool } | null = null;
+let instance: Instance | null = null;
+const perRequest = new WeakMap<object, Instance>();
 
-function connect() {
-  if (instance) return instance;
-  const url = appDatabaseUrl();
-  if (!url) throw new Error("DATABASE_URL is not set");
+function make(connectionString: string, cloudflare: boolean): Instance {
   const pool = new Pool({
-    connectionString: normaliseSsl(url),
-    max: 10,
-    idleTimeoutMillis: 10_000,
+    connectionString,
+    max: cloudflare ? 4 : 10,
+    idleTimeoutMillis: cloudflare ? 2_000 : 10_000,
     // A Neon compute that scaled to zero takes a moment to wake.
     connectionTimeoutMillis: 15_000,
   });
   // A dropped connection (compute restart, network) must not crash the process.
   pool.on("error", (err) => console.error("database pool error", err.message));
-  attachDatabasePool(pool);
-  instance = { db: drizzle({ client: pool, schema }), pool };
+  return { db: drizzle({ client: pool, schema }), pool };
+}
+
+function connect(): Instance {
+  if (onCloudflare()) {
+    const { env, ctx } = cloudflareContext();
+    let mine = perRequest.get(ctx);
+    if (!mine) {
+      const url = env.HYPERDRIVE?.connectionString ?? appDatabaseUrl();
+      if (!url) throw new Error("The HYPERDRIVE binding (or DATABASE_URL) is not set");
+      mine = make(url, true);
+      perRequest.set(ctx, mine);
+    }
+    return mine;
+  }
+  if (instance) return instance;
+  const url = appDatabaseUrl();
+  if (!url) throw new Error("DATABASE_URL is not set");
+  instance = make(normaliseSsl(url), false);
+  void import("@vercel/functions")
+    .then(({ attachDatabasePool }) => attachDatabasePool(instance!.pool))
+    .catch(() => undefined);
   return instance;
 }
 

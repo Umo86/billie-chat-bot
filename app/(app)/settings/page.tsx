@@ -42,6 +42,8 @@ import {
   whatsappConfigured,
 } from "@/lib/config";
 import { appDatabaseUrl, describeDatabase, isNeon } from "@/lib/db/urls";
+import { onCloudflare } from "@/lib/platform";
+import { storageBackend } from "@/lib/storage";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -196,12 +198,24 @@ export default async function SettingsPage({
             : "Keyword search only until connected (answers still work)",
         vars: "VOYAGE_API_KEY",
       },
-      {
-        name: "File storage (Vercel Blob)",
-        ok: blobConfigured(),
-        detail: blobConfigured() ? "Connected" : "Not set up: needed for uploads on the live site",
-        vars: "BLOB_READ_WRITE_TOKEN",
-      },
+      onCloudflare()
+        ? {
+            name: "File storage",
+            ok: storageBackend() === "r2",
+            detail:
+              storageBackend() === "r2"
+                ? "Cloudflare R2: connected"
+                : "Not set up: needed for uploads on the live site",
+            vars: "FILES (R2 bucket binding)",
+          }
+        : {
+            name: "File storage (Vercel Blob)",
+            ok: blobConfigured(),
+            detail: blobConfigured()
+              ? "Connected"
+              : "Not set up: needed for uploads on the live site",
+            vars: "BLOB_READ_WRITE_TOKEN",
+          },
       {
         name: "Email out (Resend)",
         ok: emailConfigured(),

@@ -1,5 +1,8 @@
 onlyBuiltDependencies:
   - esbuild
+  # Cloudflare's runtime, for running the Workers build locally (wrangler dev).
+  - workerd
 ignoredBuiltDependencies:
+  - core-js
   - sharp
   - unrs-resolver

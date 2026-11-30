@@ -1,3 +1,4 @@
+import { isProduction } from "@/lib/platform";
 /**
  * Configuration read from the environment. No secrets are returned from
  * here; modules that need a key read it themselves, server-side only.
@@ -24,7 +25,7 @@ export type AiProviderName = "anthropic" | "fake" | "none";
  * refused on Vercel production so a live bot can never answer from it.
  */
 export function aiProvider(env: Env = process.env): AiProviderName {
-  if (env.AI_PROVIDER === "fake" && env.VERCEL_ENV !== "production") return "fake";
+  if (env.AI_PROVIDER === "fake" && !isProduction(env)) return "fake";
   if (env.ANTHROPIC_API_KEY?.trim()) return "anthropic";
   return "none";
 }
@@ -33,7 +34,7 @@ export type EmbeddingsProviderName = "voyage" | "fake" | "none";
 
 /** Meaning search via Voyage AI when VOYAGE_API_KEY is set; keyword search works without it. */
 export function embeddingsProvider(env: Env = process.env): EmbeddingsProviderName {
-  if (env.EMBEDDINGS_PROVIDER === "fake" && env.VERCEL_ENV !== "production") return "fake";
+  if (env.EMBEDDINGS_PROVIDER === "fake" && !isProduction(env)) return "fake";
   if (env.VOYAGE_API_KEY?.trim()) return "voyage";
   return "none";
 }

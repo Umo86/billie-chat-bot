@@ -1,6 +1,8 @@
 /** Which files Billie reads, and how big. Pure, light: safe to import anywhere on the server. */
 export const MAX_SOURCE_CHARS = 2_000_000;
 export const MAX_FILE_BYTES = 50 * 1024 * 1024;
+/** On Cloudflare Workers (128 MB of memory) Billie reads files up to this size. */
+export const CLOUDFLARE_MAX_FILE_BYTES = 10 * 1024 * 1024;
 
 export type FileKind = "pdf" | "docx" | "xlsx" | "csv" | "text" | "html";
 

@@ -4,7 +4,7 @@ import { getActor } from "@/lib/auth/actor";
 import { can } from "@/lib/authz";
 import { blobConfigured } from "@/lib/config";
 import { MAX_FILE_BYTES } from "@/lib/knowledge/files";
-import { CLIENT_UPLOAD_PREFIX } from "@/lib/storage";
+import { CLIENT_UPLOAD_PREFIX, UPLOAD_CONTENT_TYPES } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 
@@ -14,16 +14,6 @@ export const dynamic = "force-dynamic";
  * 4.5 MB request limit. Only signed-in people who may edit knowledge get one,
  * and only for the file types Billie reads.
  */
-const ALLOWED = [
-  "application/pdf",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  "text/csv",
-  "text/plain",
-  "text/markdown",
-  "text/html",
-];
-
 export async function POST(request: Request) {
   if (!blobConfigured())
     return NextResponse.json({ error: "File storage isn't set up" }, { status: 400 });
@@ -37,7 +27,7 @@ export async function POST(request: Request) {
         if (!actor || !can(actor, "knowledge.edit")) throw new Error("Not allowed");
         if (!pathname.startsWith(CLIENT_UPLOAD_PREFIX)) throw new Error("Wrong folder");
         return {
-          allowedContentTypes: ALLOWED,
+          allowedContentTypes: UPLOAD_CONTENT_TYPES,
           maximumSizeInBytes: MAX_FILE_BYTES,
           addRandomSuffix: true,
         };

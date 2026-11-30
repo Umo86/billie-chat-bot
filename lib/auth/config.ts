@@ -1,3 +1,4 @@
+import { isProduction } from "@/lib/platform";
 /**
  * Sign-in configuration: pure functions of the environment (tested in
  * tests/unit/auth-config.test.ts).
@@ -26,13 +27,14 @@ export type AuthMode = "supabase" | "neon" | "local" | "none";
  * "supabase" whenever SUPABASE_URL and SUPABASE_ANON_KEY are both set (the
  * target, once the VPS is wired up). "neon" whenever NEON_AUTH_BASE_URL is
  * set instead. "local" is an in-memory stand-in for automated tests and
- * offline work (BILLIE_LOCAL_AUTH=1), refused on Vercel so it can never run
- * in production. Otherwise sign-in isn't set up.
+ * offline work (BILLIE_LOCAL_AUTH=1), refused on Vercel and on a live
+ * Cloudflare deployment (APP_ENV=production) so it can never run in
+ * production. Otherwise sign-in isn't set up.
  */
 export function authMode(env: Env = process.env): AuthMode {
   if (supabaseUrl(env) && supabaseAnonKey(env)) return "supabase";
   if (env.NEON_AUTH_BASE_URL?.trim()) return "neon";
-  if (env.BILLIE_LOCAL_AUTH === "1" && !env.VERCEL) return "local";
+  if (env.BILLIE_LOCAL_AUTH === "1" && !env.VERCEL && !isProduction(env)) return "local";
   return "none";
 }
 
