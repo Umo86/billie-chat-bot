@@ -69,7 +69,11 @@ async function main() {
         fullName: person.fullName,
         role: person.role,
         tokenHash: hashToken(token),
-        invitedBy: person.id,
+        // Not person.id: acceptInvitation() requires invitedBy to be an
+        // active admin when it's set, which a non-admin person re-inviting
+        // themselves isn't. Left null, that check is skipped entirely —
+        // exactly right for a system-generated re-bootstrap link.
+        invitedBy: null,
         expiresAt: new Date(Date.now() + INVITE_DAYS * 86_400_000),
       });
       console.log(`${person.email}  ${appUrl()}/invite/${token}`);
