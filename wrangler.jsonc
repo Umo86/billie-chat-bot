@@ -13,12 +13,10 @@
   // Run near the database (London) rather than near each visitor: most requests make several queries.
   "placement": { "mode": "smart" },
   "observability": { "enabled": true },
-  // OFF while Vercel is still running against the same Neon database: Vercel's
-  // sweep does the work for both, and two sweeps would keep Neon awake and use
-  // up its free-plan hours. When Vercel is switched off, put back:
-  //   "crons": ["*/15 * * * *", "0 5 * * *"]
-  // (every 15 minutes, not every minute: see DECISIONS.md).
-  "triggers": { "crons": [] },
+  // The sweep every 15 minutes (not every minute: that kept Neon's compute
+  // awake around the clock and used up its free-plan quota — see DECISIONS.md),
+  // the daily jobs at 05:00 UTC.
+  "triggers": { "crons": ["*/15 * * * *", "0 5 * * *"] },
   // Postgres through Hyperdrive, with query caching OFF (chats must see new messages at once).
   // Create it with: npx wrangler hyperdrive create billie-db --connection-string="<direct Postgres URL>" --caching-disabled
   "hyperdrive": [
