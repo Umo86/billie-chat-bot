@@ -189,7 +189,7 @@ work. To try the Cron Triggers, run `pnpm cf-build`, then
   handler (15 minutes) instead.
 - **6 open connections at once per request**: the database pool is capped
   at 4 and the job runner takes 3 jobs at a time.
-- **Startup**: the Worker is large (about 7.8 MB compressed of 10 MB
+- **Startup**: the Worker is large (about 6.8 MB compressed of 10 MB
   allowed). Cloudflare refuses a deploy whose startup takes over a second;
   locally it measured about 0.6 s (`pnpm exec wrangler check startup`).
 - `proxy.ts` (sign-in refresh, the chat frame's CSP) runs as Node.js

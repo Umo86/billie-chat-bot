@@ -21,7 +21,7 @@ with the same Neon database. The pieces, and why:
   Next.js handler in the same Worker, for the `/api/cron/*` routes, with
   `CRON_SECRET` as before: a function call, not an HTTP request, so the
   same code, bindings and error handling run, with no second bundle of the
-  app (the Worker is already about 7.8 MB of the 10 MB allowed).
+  app (the Worker is already about 6.8 MB of the 10 MB allowed).
 - **Jobs stay in Postgres.** The queue `billie-jobs` only carries "there's
   work", sent after the response (so the transaction that queued the job has
   committed). Its consumer has 15 minutes where `ctx.waitUntil` has 30
