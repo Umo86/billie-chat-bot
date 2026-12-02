@@ -5,10 +5,13 @@ import { Client } from "pg";
 import { describeDatabase, migrationDatabaseUrl, normaliseSsl } from "./urls";
 
 /**
- * `pnpm db:migrate` and the Vercel build (`vercel-build`): applies any
+ * `pnpm db:migrate`, and the first step of every deploy (`pnpm run deploy`
+ * and .github/workflows/deploy.yml, with `--required`): applies any
  * migrations the database hasn't had, over the direct (unpooled)
- * connection, recording each in drizzle.__drizzle_migrations. Safe to run on
- * every deploy; prints the host, never the credentials.
+ * connection (DIRECT_DATABASE_URL), recording each in
+ * drizzle.__drizzle_migrations. It runs before the new version goes live,
+ * while the old one still serves, so migrations only add (DECISIONS.md).
+ * Safe to run on every deploy; prints the host, never the credentials.
  */
 export async function runMigrations(url: string, folder = "lib/db/migrations"): Promise<void> {
   const client = new Client({
@@ -26,7 +29,13 @@ export async function runMigrations(url: string, folder = "lib/db/migrations"): 
 async function main() {
   const url = migrationDatabaseUrl();
   if (!url) {
-    // A preview build without a database still builds; it just has nothing to migrate.
+    // A deploy must never go out without its migrations.
+    if (process.argv.includes("--required")) {
+      console.error(
+        "DIRECT_DATABASE_URL isn't set, so the database can't be migrated. Set it, then deploy again.",
+      );
+      process.exit(1);
+    }
     console.warn("No database URL set: skipping migrations.");
     return;
   }
