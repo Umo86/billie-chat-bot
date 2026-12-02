@@ -1,0 +1,65 @@
+// Billie on Cloudflare Workers (docs/cloudflare.md has the go-live steps).
+// Bindings and plain settings live here; secrets never do: add them with
+// `wrangler secret put NAME` (the list is in docs/cloudflare.md).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "billie",
+  "account_id": "2b4f45a3a87d13e3edf302d8b9002263",
+  // worker.ts wraps OpenNext's worker and adds the cron and queue handlers.
+  "main": "worker.ts",
+  "compatibility_date": "2026-11-28",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "upload_source_maps": true,
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS",
+  },
+  // Neon is in London (eu-west-2). Smart placement runs the Worker near the
+  // database when a request makes several queries, instead of at whichever
+  // data centre the visitor reached; for UK visitors both are London.
+  "placement": { "mode": "smart" },
+  // Reading a big PDF or Excel file is CPU work: allow up to 5 minutes
+  // (the default is 30 seconds). Only work that needs it uses it.
+  "limits": { "cpu_ms": 300000 },
+  "observability": { "enabled": true },
+  "vars": {
+    // Turns on every production safety rule (no stand-ins, no rate-limit
+    // switch, no local sign-in). Never change it on the live Worker.
+    "BILLIE_ENV": "production",
+    "NEXT_PUBLIC_APP_URL": "https://billie.billiechatbot.workers.dev",
+  },
+  // Postgres (Neon) through Hyperdrive's connection pool, caching off.
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "e35268b92d90420d8efd5ece059fb991",
+    },
+  ],
+  // Uploaded files (private, EU jurisdiction).
+  "r2_buckets": [
+    {
+      "binding": "FILES",
+      "bucket_name": "billie-files",
+      "jurisdiction": "eu",
+    },
+  ],
+  // The job queue lives in Postgres; this queue only says "there's work".
+  "queues": {
+    "producers": [{ "binding": "JOBS", "queue": "billie-jobs" }],
+    "consumers": [
+      {
+        "queue": "billie-jobs",
+        "max_batch_size": 10,
+        "max_batch_timeout": 2,
+        "max_retries": 2,
+        "max_concurrency": 3,
+      },
+    ],
+  },
+  "triggers": {
+    // Every 15 minutes: mailboxes and the job sweep. 05:00 UTC: daily work.
+    "crons": ["*/15 * * * *", "0 5 * * *"],
+  },
+}

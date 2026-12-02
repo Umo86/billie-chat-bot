@@ -1,7 +1,0 @@
-{
-  "regions": ["lhr1"],
-  "crons": [
-    { "path": "/api/cron/jobs", "schedule": "*/15 * * * *" },
-    { "path": "/api/cron/daily", "schedule": "0 5 * * *" }
-  ]
-}

@@ -7,3 +7,6 @@ playwright-report
 test-results
 coverage
 .uploads
+.open-next
+.wrangler
+cloudflare-env.d.ts

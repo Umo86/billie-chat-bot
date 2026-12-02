@@ -1,0 +1,9 @@
+{
+  // worker.ts imports OpenNext's built worker (.open-next/worker.js), which
+  // only exists after `pnpm cf-build`. Checked on its own, without allowJs,
+  // so tsc never reads that 30 MB file.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "allowJs": false, "incremental": false },
+  "include": ["worker.ts", "cloudflare-env.d.ts", "types/**/*.d.ts"],
+  "exclude": ["node_modules", ".open-next", ".wrangler"]
+}

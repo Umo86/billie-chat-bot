@@ -18,10 +18,15 @@ playwright-report/
 coverage/
 tests/e2e/.files/
 
-# local file storage when Vercel Blob isn't set up
+# local file storage when there's no R2 binding (next dev, tests)
 .uploads/
+
+# Cloudflare: OpenNext build output, wrangler's local state, local secrets
+.open-next/
+.wrangler/
+.dev.vars
+.dev.vars.*
 
 # misc
 .DS_Store
 *.pem
-.vercel

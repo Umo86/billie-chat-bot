@@ -14,6 +14,9 @@ const eslintConfig = defineConfig([
     "public/widget.js",
     "playwright-report/**",
     "test-results/**",
+    ".open-next/**",
+    ".wrangler/**",
+    "cloudflare-env.d.ts",
   ]),
 ]);
 
