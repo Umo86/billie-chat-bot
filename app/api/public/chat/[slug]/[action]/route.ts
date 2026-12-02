@@ -73,7 +73,6 @@ import type { BotRow } from "@/lib/bots/load";
  * cookies, no visitor accounts. Every write is rate limited.
  */
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
 
 type Ctx = { params: Promise<{ slug: string; action: string }> };
 

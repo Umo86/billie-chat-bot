@@ -12,8 +12,6 @@ import { daysLeft, daysUntil } from "@/lib/exhibitors/deadline-rules";
 import { formatDateTime, londonDate } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Reminders" };
-// Sending starts straight after the person presses Send: a round takes up to 40 seconds.
-export const maxDuration = 300;
 
 const UUID = /^[0-9a-f-]{36}$/i;
 

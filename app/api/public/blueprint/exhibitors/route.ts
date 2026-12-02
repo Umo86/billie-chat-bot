@@ -19,9 +19,11 @@ import { readSync } from "@/lib/exhibitors/blueprint-rules";
  * Both need "Authorization: Bearer <the bot's key>". The key says which bot.
  */
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
 
-/** Under Vercel's 4.5 MB request limit, and far more than 5,000 exhibitors need. */
+/**
+ * A Worker accepts requests up to 100 MB but holds a body in its 128 MB of
+ * memory, so Billie stops at 4 MB: far more than 5,000 exhibitors need.
+ */
 const MAX_BYTES = 4 * 1024 * 1024;
 
 const WRONG_KEY =

@@ -58,8 +58,6 @@ import { getSettings } from "@/lib/settings";
 import { londonDate, timeAgo } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Bot" };
-// Running a bot's test questions asks Claude once per question.
-export const maxDuration = 300;
 
 export default async function BotPage({
   params,
