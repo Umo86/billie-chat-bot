@@ -36,7 +36,7 @@ async function run(path: string, env: Env, ctx: ExecutionContext): Promise<void>
     env,
     ctx,
   );
-  // A failed run shows as failed in Cloudflare's dashboard (Workers → billie-chat-bot → Logs).
+  // A failed run shows as failed in Cloudflare's dashboard (Workers → billie → Logs).
   if (!res.ok) throw new Error(`${path} answered ${res.status}`);
 }
 
