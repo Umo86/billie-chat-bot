@@ -21,7 +21,7 @@ and takes effect as soon as it's added.
 
 ## 1. Before you start
 
-- Node 22 or 24 and pnpm 10. In the project: `pnpm install`.
+- Node 24 (the version in `package.json`) and pnpm 10. In the project: `pnpm install`.
 - Sign wrangler in to the Cloudflare account: `pnpm exec wrangler login`.
 - Have Neon's **direct** connection string to hand (Neon Console → Connect,
   "Connection pooling" off: the host has no `-pooler`). It's only used to
@@ -65,7 +65,19 @@ To only migrate: `DIRECT_DATABASE_URL='postgres://…' pnpm db:migrate`.
 
 For each line, run `pnpm exec wrangler secret put NAME` and paste the value
 when asked (it isn't shown or saved anywhere else). Use the values Vercel
-has today (Vercel → Project → Settings → Environment Variables).
+has today (Vercel → Project → Settings → Environment Variables), where you
+can still read them.
+
+Vercel variables marked **Sensitive** can't be read back, not even by you.
+For those, make a new value (a long random one, for example
+`openssl rand -base64 48`) or, for an API key, create a new key at its
+provider. Two to take care over:
+
+- `NEON_AUTH_COOKIE_SECRET`: a new value signs everyone out. They sign in
+  again and nothing else is lost.
+- `CRON_SECRET`: it is also the set-up code the first admin is asked for, so
+  keep the new value somewhere safe. A new value also changes what upload
+  tickets are signed with, so any upload in progress has to start again.
 
 Needed:
 
@@ -191,6 +203,12 @@ work. To try the Cron Triggers, run `pnpm cf-build`, then
   at 4 and the job runner takes 3 jobs at a time.
 - **Startup**: the Worker is large (about 6.8 MB compressed of 10 MB
   allowed). Cloudflare refuses a deploy whose startup takes over a second;
-  locally it measured about 0.6 s (`pnpm exec wrangler check startup`).
+  locally it measured about 0.6 s (`pnpm exec wrangler check startup`). CI fails if startup passes 800 ms.
+- **Unfinished big uploads** (a browser closed part way) leave their parts
+  in R2. Billie doesn't clear them up; R2 deletes incomplete multipart
+  uploads after 7 days.
+- **No automated test runs the real Worker.** CI builds it, dry-runs the
+  upload and checks its startup time, but the tests run on Node. Check a new
+  deploy by hand (step 7).
 - `proxy.ts` (sign-in refresh, the chat frame's CSP) runs as Node.js
   middleware, which OpenNext supports on Cloudflare as experimental.
