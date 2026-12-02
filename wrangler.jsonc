@@ -3,7 +3,7 @@
 // put`, never here.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "billie",
+  "name": "billie-chat-bot",
   "main": "cloudflare/worker.ts",
   "compatibility_date": "2026-11-16",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
@@ -48,11 +48,11 @@
     ],
   },
   // The Worker itself: the middleware asks the app for a chat frame's policy this way.
-  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "billie" }],
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "billie-chat-bot" }],
   "vars": {
     "APP_ENV": "production",
     // Neon Auth's address for the production branch (not a secret).
     "NEON_AUTH_BASE_URL": "https://ep-quiet-river-zai6xbzn.neonauth.c-2.eu-west-2.aws.neon.tech/neondb/auth",
-    "NEXT_PUBLIC_APP_URL": "https://billie.billiechatbot.workers.dev",
+    "NEXT_PUBLIC_APP_URL": "https://billie-chat-bot.billiechatbot.workers.dev",
   },
 }
