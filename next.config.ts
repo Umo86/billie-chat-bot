@@ -27,7 +27,7 @@ const nextConfig: NextConfig = {
   ],
   experimental: {
     serverActions: {
-      // Small files go straight through a server action; big ones go to Blob first.
+      // Small files go straight through a server action; big ones go to R2 in parts.
       bodySizeLimit: "5mb",
     },
   },

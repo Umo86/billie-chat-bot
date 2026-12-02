@@ -64,7 +64,3 @@ export function whatsappConfigured(env: Env = process.env): boolean {
 export function teamsConfigured(env: Env = process.env): boolean {
   return Boolean(env.TEAMS_WEBHOOK_URL?.trim());
 }
-
-export function blobConfigured(env: Env = process.env): boolean {
-  return Boolean(env.BLOB_READ_WRITE_TOKEN?.trim());
-}

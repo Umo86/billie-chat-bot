@@ -13,31 +13,34 @@ import { LearningPanel } from "@/components/knowledge/learning-panel";
 import { LeaveOutFields } from "@/components/knowledge/website-list";
 import type { LearningItem } from "@/lib/knowledge/learning";
 import {
+  abortUploadAction,
   addQaAction,
   addTextAction,
   addWebAction,
   addWebsiteAction,
   registerUploadAction,
+  startUploadAction,
   uploadFileAction,
 } from "@/app/actions/knowledge";
 
 type Tab = "file" | "text" | "qa" | "web";
 
-/** Under this size a file goes through the server action; above it, straight to Blob. */
+/** Under this size a file goes through the server action; above it, to R2 in parts. */
 const DIRECT_LIMIT = 4 * 1024 * 1024;
 
 export function AddSource({
   kbId,
   accept,
   maxBytes,
-  blobUploads,
+  partUploads,
   filesOff = false,
 }: {
   kbId: string;
   accept: string[];
   maxBytes: number;
-  blobUploads: boolean;
-  /** True when no file storage is set up (Vercel Blob missing on a deployment). */
+  /** True when big files can go up in parts (R2 storage on the Worker). */
+  partUploads: boolean;
+  /** True when no file storage is set up (the Worker's R2 binding is missing). */
   filesOff?: boolean;
 }) {
   const [tab, setTab] = useState<Tab>(filesOff ? "text" : "file");
@@ -87,12 +90,12 @@ export function AddSource({
       </div>
       {tab === "file" && filesOff ? (
         <Note tone="warn">
-          File uploads need somewhere to keep the files. An admin can add Vercel Blob to the project
-          (Vercel → Storage → Blob), then reload this page. Until then, paste the text or add web
-          pages.
+          File uploads need somewhere to keep the files, and the Worker&apos;s file storage (R2)
+          isn&apos;t connected. An admin can follow docs/cloudflare.md, then reload this page. Until
+          then, paste the text or add web pages.
         </Note>
       ) : tab === "file" ? (
-        <FileDrop kbId={kbId} accept={accept} maxBytes={maxBytes} blobUploads={blobUploads} />
+        <FileDrop kbId={kbId} accept={accept} maxBytes={maxBytes} partUploads={partUploads} />
       ) : tab === "text" ? (
         <PasteText kbId={kbId} />
       ) : tab === "qa" ? (
@@ -108,19 +111,19 @@ function FileDrop({
   kbId,
   accept,
   maxBytes,
-  blobUploads,
+  partUploads,
 }: {
   kbId: string;
   accept: string[];
   maxBytes: number;
-  blobUploads: boolean;
+  partUploads: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState<{ name: string; pct: number } | null>(null);
   // Files uploaded here, followed until Billie has read them ("Billie is learning").
   const [learning, setLearning] = useState<LearningItem[]>([]);
-  const limit = blobUploads ? maxBytes : DIRECT_LIMIT;
+  const limit = partUploads ? maxBytes : DIRECT_LIMIT;
 
   /** Uploads one file; the new source's id, or null (with a message) when it didn't go. */
   async function uploadOne(file: File): Promise<string | null> {
@@ -139,31 +142,8 @@ function FileDrop({
     }
     setBusy({ name: file.name, pct: 0 });
     try {
-      if (blobUploads && file.size > DIRECT_LIMIT) {
-        const { upload } = await import("@vercel/blob/client");
-        const safe = file.name
-          .normalize("NFKD")
-          .replace(/[^\w.-]+/g, "-")
-          .slice(-120);
-        const blob = await upload(`sources/${safe}`, file, {
-          access: "private",
-          handleUploadUrl: "/api/blob/upload",
-          multipart: file.size > 8 * 1024 * 1024,
-          contentType: file.type || undefined,
-          onUploadProgress: (p) => setBusy({ name: file.name, pct: Math.round(p.percentage) }),
-        });
-        const r = await registerUploadAction({
-          kbId,
-          pathname: blob.pathname,
-          name: file.name,
-          size: file.size,
-          type: file.type,
-        });
-        if (!r.ok) {
-          toast.error(r.error);
-          return null;
-        }
-        return r.data?.id ?? null;
+      if (partUploads && file.size > DIRECT_LIMIT) {
+        return await uploadInParts(kbId, file, (pct) => setBusy({ name: file.name, pct }));
       }
       const form = new FormData();
       form.set("kbId", kbId);
@@ -512,4 +492,57 @@ function WholeWebsite({ kbId }: { kbId: string }) {
       </div>
     </form>
   );
+}
+
+/**
+ * A big file goes to R2 in parts, each its own request (the Worker reads a
+ * request into memory whole), then Billie joins and records it. The new
+ * source's id, or null after saying what went wrong.
+ */
+async function uploadInParts(
+  kbId: string,
+  file: File,
+  onProgress: (pct: number) => void,
+): Promise<string | null> {
+  const type = file.type || "application/octet-stream";
+  const started = await startUploadAction({ kbId, name: file.name, size: file.size, type });
+  if (!started.ok || !started.data) {
+    toast.error(started.ok ? `${file.name} couldn't be uploaded. Try again.` : started.error);
+    return null;
+  }
+  const { ticket, partBytes, parts: count } = started.data;
+  const parts: { partNumber: number; etag: string }[] = [];
+  const failed = `${file.name} couldn't be uploaded. Check your connection and try again.`;
+  let problem = failed;
+  try {
+    for (let n = 1; n <= count; n++) {
+      const chunk = file.slice((n - 1) * partBytes, n * partBytes);
+      const res = await fetch(`/api/files/upload?part=${n}`, {
+        method: "PUT",
+        headers: { "x-upload-ticket": ticket, "content-type": "application/octet-stream" },
+        body: chunk,
+      });
+      const body = (await res.json().catch(() => ({}))) as {
+        partNumber?: number;
+        etag?: string;
+        error?: string;
+      };
+      if (!res.ok || !body.etag || !body.partNumber) {
+        problem = body.error ?? failed;
+        throw new Error(problem);
+      }
+      parts.push({ partNumber: body.partNumber, etag: body.etag });
+      onProgress(Math.round((n / count) * 100));
+    }
+  } catch {
+    await abortUploadAction({ ticket });
+    toast.error(problem);
+    return null;
+  }
+  const r = await registerUploadAction({ kbId, ticket, parts, name: file.name, type });
+  if (!r.ok) {
+    toast.error(r.error);
+    return null;
+  }
+  return r.data?.id ?? null;
 }

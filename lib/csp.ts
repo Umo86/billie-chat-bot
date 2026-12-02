@@ -3,16 +3,14 @@
  * proxy.ts (the chat frame, whose frame-ancestors depend on each bot's
  * allowed websites). Kept free of imports so next.config.ts can load it.
  */
-const BLOB = "https://*.blob.vercel-storage.com";
-
 export const baseCsp: readonly string[] = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self' data:",
-  `img-src 'self' data: blob: ${BLOB}`,
-  // Browser → Vercel Blob direct uploads (large exhibitor manuals).
-  `connect-src 'self' https://vercel.com ${BLOB}`,
+  "img-src 'self' data: blob:",
+  // Uploads, big ones included, go to Billie itself (R2 is reached only from the server).
+  "connect-src 'self'",
   // The Try page shows the chat frame from this same app.
   "frame-src 'self'",
   "object-src 'none'",

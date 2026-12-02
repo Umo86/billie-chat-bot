@@ -21,7 +21,18 @@ import { answerGap, dismissGap, setKnowledgeBaseDeleted } from "@/lib/knowledge/
 import { passagesOf, sourceStatuses } from "@/lib/knowledge/queries";
 import { latestCheck, requestCheck } from "@/lib/knowledge/check";
 import { fileKind, MAX_FILE_BYTES } from "@/lib/knowledge/files";
-import { putFile, storedBlobSize } from "@/lib/storage";
+import {
+  abortMultipart,
+  deleteStoredFile,
+  finishMultipart,
+  newFileKey,
+  partCount,
+  PART_BYTES,
+  putFile,
+  startMultipart,
+  storageBackend,
+} from "@/lib/storage";
+import { readTicket, signTicket, TICKET_MS } from "@/lib/uploads";
 import { UserError } from "@/lib/errors";
 import { assertOnBot, assertOnBotOf } from "@/lib/auth/bots";
 import { dismissLearning, saveLearning } from "@/lib/emails/learn";
@@ -185,7 +196,7 @@ export async function removeWebsiteAction(input: unknown) {
   );
 }
 
-/** Small files straight through the action (under Vercel's 4.5 MB request limit). */
+/** Small files straight through the action (a request is read into memory whole). */
 export async function uploadFileAction(form: FormData): Promise<ActionResult<{ id: string }>> {
   const actor = await getActor();
   if (!actor) return fail("Your session has ended. Sign in again.");
@@ -222,15 +233,19 @@ export async function uploadFileAction(form: FormData): Promise<ActionResult<{ i
   }
 }
 
-/** Big files went straight from the browser to Vercel Blob; this records them. */
-export async function registerUploadAction(input: unknown) {
+const PART = z.object({
+  partNumber: z.number().int().min(1).max(10_000),
+  etag: z.string().min(1).max(200),
+});
+
+/**
+ * Starts a big file's upload in parts (R2 multipart): checks who may add to
+ * this knowledge, then hands the browser a signed ticket for the parts
+ * (app/api/files/upload/route.ts) and for registerUploadAction.
+ */
+export async function startUploadAction(input: unknown) {
   const schema = z.object({
     kbId: z.uuid(),
-    pathname: z
-      .string()
-      .regex(/^sources\/[\w./-]+$/)
-      .refine((p) => !p.includes(".."))
-      .max(400),
     name: z.string().min(1).max(255),
     size: z.number().int().positive().max(MAX_FILE_BYTES),
     type: z.string().max(200),
@@ -239,18 +254,79 @@ export async function registerUploadAction(input: unknown) {
     if (!fileKind(d.name, d.type))
       throw new UserError("Billie reads PDF, Word (.docx), Excel (.xlsx), CSV and text files.");
     await assertOnBotOf(actor, "knowledge.edit", "kb", d.kbId);
-    // Trust the store, not the browser: the file must really be there.
-    const size = await storedBlobSize(d.pathname);
-    if (size === null) throw new UserError(`${d.name} didn't finish uploading. Try again.`);
-    const id = await addSource(actor, d.kbId, {
-      kind: "file",
-      name: d.name,
-      fileKey: `blob:${d.pathname}`,
-      size,
-      mimeType: d.type || "application/octet-stream",
+    if (storageBackend() !== "r2")
+      throw new UserError("Big files can't be uploaded here. Upload a file under 4 MB.");
+    const key = newFileKey(d.name);
+    const { uploadId } = await startMultipart(key, d.type || "application/octet-stream");
+    const ticket = signTicket({
+      key,
+      uploadId,
+      kbId: d.kbId,
+      actorId: actor.id,
+      size: d.size,
+      expires: Date.now() + TICKET_MS,
     });
-    refresh();
-    return { id };
+    if (!ticket) {
+      await abortMultipart(key, uploadId);
+      throw new UserError("Uploads aren't set up yet: the Worker needs its CRON_SECRET secret.");
+    }
+    return { ticket, partBytes: PART_BYTES, parts: partCount(d.size) };
+  });
+}
+
+/** Big files went up in parts; this joins them and records the file. */
+export async function registerUploadAction(input: unknown) {
+  const schema = z.object({
+    kbId: z.uuid(),
+    ticket: z.string().min(1).max(2000),
+    parts: z.array(PART).min(1).max(100),
+    name: z.string().min(1).max(255),
+    type: z.string().max(200),
+  });
+  return runAction("knowledge.edit", schema, input, async (actor, d) => {
+    if (!fileKind(d.name, d.type))
+      throw new UserError("Billie reads PDF, Word (.docx), Excel (.xlsx), CSV and text files.");
+    const t = readTicket(d.ticket, actor.id);
+    if (!t || t.kbId !== d.kbId)
+      throw new UserError(`${d.name} didn't finish uploading. Try again.`);
+    await assertOnBotOf(actor, "knowledge.edit", "kb", d.kbId);
+    const parts = [...d.parts].sort((a, b) => a.partNumber - b.partNumber);
+    if (parts.length !== partCount(t.size) || parts.some((p, i) => p.partNumber !== i + 1))
+      throw new UserError(`${d.name} didn't finish uploading. Try again.`);
+    // Trust the store, not the browser: the joined file must be the size we were told.
+    let size: number;
+    try {
+      size = await finishMultipart(t.key, t.uploadId, parts);
+    } catch {
+      throw new UserError(`${d.name} didn't finish uploading. Try again.`);
+    }
+    if (size !== t.size) {
+      await deleteStoredFile(`r2:${t.key}`);
+      throw new UserError(`${d.name} didn't upload completely. Try again.`);
+    }
+    try {
+      const id = await addSource(actor, d.kbId, {
+        kind: "file",
+        name: d.name,
+        fileKey: `r2:${t.key}`,
+        size,
+        mimeType: d.type || "application/octet-stream",
+      });
+      refresh();
+      return { id };
+    } catch (err) {
+      await deleteStoredFile(`r2:${t.key}`);
+      throw err;
+    }
+  });
+}
+
+/** Gives up on an upload in parts (the browser hit a problem part way). */
+export async function abortUploadAction(input: unknown) {
+  const schema = z.object({ ticket: z.string().min(1).max(2000) });
+  return runAction("knowledge.edit", schema, input, async (actor, d) => {
+    const t = readTicket(d.ticket, actor.id);
+    if (t) await abortMultipart(t.key, t.uploadId);
   });
 }
 

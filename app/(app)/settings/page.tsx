@@ -25,6 +25,7 @@ import { requireActor } from "@/lib/auth/actor";
 import { roleWorksOnEveryBot } from "@/lib/authz";
 import { authMode } from "@/lib/auth/config";
 import { getSettings } from "@/lib/settings";
+import { storageBackend } from "@/lib/storage";
 import { botCards } from "@/lib/bots/queries";
 import { openInvitations, teamMembers } from "@/lib/team/queries";
 import { botsByPerson } from "@/lib/bots/people";
@@ -34,7 +35,6 @@ import { timeAgo } from "@/lib/time";
 import {
   aiProvider,
   appUrl,
-  blobConfigured,
   embeddingsProvider,
   emailConfigured,
   microsoftConfigured,
@@ -195,10 +195,15 @@ export default async function SettingsPage({
         vars: "VOYAGE_API_KEY",
       },
       {
-        name: "File storage (Vercel Blob)",
-        ok: blobConfigured(),
-        detail: blobConfigured() ? "Connected" : "Not set up: needed for uploads on the live site",
-        vars: "BLOB_READ_WRITE_TOKEN",
+        name: "File storage (Cloudflare R2)",
+        ok: storageBackend() !== "none",
+        detail:
+          storageBackend() === "r2"
+            ? "Connected"
+            : storageBackend() === "local"
+              ? "Files are kept on this computer (not the live site)"
+              : "Not set up: needed for uploads on the live site",
+        vars: "",
       },
       {
         name: "Email out (Resend)",

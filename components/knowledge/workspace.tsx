@@ -41,7 +41,7 @@ export async function KnowledgeWorkspace({
             kbId={kbId}
             accept={ACCEPTED_EXTENSIONS}
             maxBytes={0}
-            blobUploads={false}
+            partUploads={false}
             filesOff
           />
         ) : (
@@ -49,7 +49,7 @@ export async function KnowledgeWorkspace({
             kbId={kbId}
             accept={ACCEPTED_EXTENSIONS}
             maxBytes={MAX_FILE_BYTES}
-            blobUploads={storage === "vercel-blob"}
+            partUploads={storage === "r2"}
           />
         )
       ) : null}
