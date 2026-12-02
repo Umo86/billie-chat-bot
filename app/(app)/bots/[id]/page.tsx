@@ -117,7 +117,7 @@ export default async function BotPage({
         }}
       />
     ) : (
-      <Note>Only editors can change how a bot looks.</Note>
+      <Note>Only super admins and event managers can change how a bot looks.</Note>
     );
   } else if (step === "personality") {
     const settings = await getSettings();
@@ -279,7 +279,20 @@ export default async function BotPage({
       </div>
     );
   } else if (step === "people") {
-    const people = await botPeople(bot.id);
+    const everyone = await botPeople(bot.id);
+    // Super admins choose anyone. Event managers choose agents, so they see
+    // who's on this bot and the agents they could add, not the whole team.
+    const manage = can(actor, "team.manage")
+      ? "everyone"
+      : can(actor, "team.bot")
+        ? "agents"
+        : "none";
+    const people =
+      manage === "everyone"
+        ? everyone
+        : everyone.filter(
+            (p) => p.onBot || (manage === "agents" && p.role === "agent" && p.status === "active"),
+          );
     // Once Slack is connected: whether each person on the bot is in Slack under their email.
     const found = slackConfigured()
       ? await slackMatches(
@@ -291,7 +304,7 @@ export default async function BotPage({
         botId={bot.id}
         botName={bot.name}
         people={people}
-        canManage={can(actor, "team.manage")}
+        manage={manage}
         routes={bot.routes}
         canRoute={canEdit}
         slack={found ? { chosen: bot.slackPeople, found } : null}

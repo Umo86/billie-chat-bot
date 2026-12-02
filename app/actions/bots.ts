@@ -27,6 +27,7 @@ import { validTime } from "@/lib/conversations/hours";
 import { UserError } from "@/lib/errors";
 import { assertOnBot } from "@/lib/auth/bots";
 import { setBotPeople } from "@/lib/bots/people";
+import { inviteToBot } from "@/lib/team/accounts";
 import { setSlackPeople } from "@/lib/bots/slack-people";
 import { copyBot, markDatesChecked } from "@/lib/bots/copy";
 import { MAX_REQUEST_FIELDS, MAX_REQUEST_ITEMS, MAX_REQUEST_TYPES } from "@/lib/requests/rules";
@@ -359,13 +360,17 @@ export async function testAskAction(input: unknown) {
   });
 }
 
-/** Who works on a bot (admins only; admins work on every bot). */
+/**
+ * Who works on a bot: super admins choose anyone; event managers choose the
+ * agents on a bot they work on (see setBotPeople).
+ */
 export async function setBotPeopleAction(input: unknown) {
   return runAction(
-    "team.manage",
+    "team.bot",
     z.object({ botId: z.uuid(), userIds: z.array(z.uuid()).max(500) }),
     input,
     async (actor, d) => {
+      await assertOnBot(actor, "team.bot", d.botId);
       await setBotPeople(actor, d.botId, d.userIds);
       refresh(d.botId);
       revalidatePath("/settings");
@@ -377,14 +382,39 @@ export async function setBotPeopleAction(input: unknown) {
 /** Who's told in Slack about this bot's chats (its show's team), instead of @here. */
 export async function setSlackPeopleAction(input: unknown) {
   return runAction(
-    "team.manage",
+    "team.bot",
     z.object({ botId: z.uuid(), userIds: z.array(z.uuid()).max(100) }),
     input,
     async (actor, d) => {
+      await assertOnBot(actor, "team.bot", d.botId);
       await setSlackPeople(actor, d.botId, d.userIds);
       refresh(d.botId);
     },
     "Saved.",
+  );
+}
+
+/**
+ * From a bot's People step: an agent already on the team is put on the bot; a
+ * new person is invited as an agent on it (inviteToBot). Returns the link
+ * when there is one, to send if email isn't set up.
+ */
+export async function inviteToBotAction(input: unknown) {
+  return runAction(
+    "team.bot",
+    z.object({
+      botId: z.uuid(),
+      email: z.email("That email doesn't look right."),
+      name: z.string().trim().max(80).default(""),
+    }),
+    input,
+    async (actor, d) => {
+      await assertOnBot(actor, "team.bot", d.botId);
+      const result = await inviteToBot(actor, d.botId, { email: d.email, name: d.name });
+      refresh(d.botId);
+      revalidatePath("/settings");
+      return result;
+    },
   );
 }
 

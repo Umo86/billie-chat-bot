@@ -59,6 +59,6 @@ export async function runAction<S extends z.ZodType, T>(
     const text = friendly(err);
     if (text) return fail(text);
     console.error(`action ${action} failed:`, safeError(err));
-    return fail("Something went wrong. Try again, and tell an admin if it keeps happening.");
+    return fail("Something went wrong. Try again, and tell a super admin if it keeps happening.");
   }
 }

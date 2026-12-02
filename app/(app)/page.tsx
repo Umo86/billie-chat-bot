@@ -189,7 +189,7 @@ export default async function HomePage({
           >
             {worksOnEveryBot(actor)
               ? "Create one for exhibitors and one for visitors. Each takes about 15 minutes once your documents are ready."
-              : "An admin can put you on a bot, on its People step. Or create a new one: you work on the bots you create."}
+              : "A super admin or the bot's event manager can put you on a bot. Or create a new one: you work on the bots you create."}
           </EmptyState>
         )
       ) : null}

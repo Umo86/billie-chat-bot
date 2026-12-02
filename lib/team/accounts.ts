@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { db, type Tx } from "@/lib/db/client";
-import { bots, invitations, users } from "@/lib/db/schema";
+import { botMembers, bots, invitations, users } from "@/lib/db/schema";
 import { addToBot } from "@/lib/bots/people";
 import { writeAudit } from "@/lib/audit";
 import { hashToken, newToken } from "@/lib/chat/token";
@@ -157,6 +157,49 @@ export async function invitationForToken(token: string) {
 }
 
 /**
+ * From a bot's People step: puts someone on this bot as an agent. Someone
+ * already an agent is just added (no link). A new person gets an invitation
+ * as an agent, on this bot only. Anyone else already on the team is refused
+ * here: a new link for an existing account signs in as that account, so only
+ * a super admin (Settings → Team) may make one.
+ */
+export async function inviteToBot(
+  actor: Actor,
+  botId: string,
+  input: { email: string; name: string },
+): Promise<{ added: true } | { link: string; emailed: boolean }> {
+  const email = normaliseEmail(input.email);
+  if (!EMAIL_PATTERN.test(email)) throw new AccountError("That email doesn't look right.");
+  const bot = await db.query.bots.findFirst({
+    where: and(eq(bots.id, botId), isNull(bots.deletedAt)),
+  });
+  if (!bot) throw new AccountError("That bot no longer exists.");
+  const existing = await db.query.users.findFirst({ where: eq(users.email, email) });
+  if (existing) {
+    if (existing.role === "admin")
+      throw new AccountError("They're a super admin, so they already work on every bot.");
+    if (existing.role !== "agent")
+      throw new AccountError(
+        "They're an event manager. Ask a super admin to put them on this bot.",
+      );
+    if (existing.status !== "active")
+      throw new AccountError("Their account is suspended. Ask a super admin to reactivate it.");
+    await db.transaction(async (tx) => {
+      await addToBot(tx, botId, existing.id, actor.id);
+      await writeAudit(tx, {
+        actorUserId: actor.id,
+        entityType: "bot",
+        entityId: botId,
+        action: "update",
+        summary: `Put ${existing.fullName || existing.email} on "${bot.name}" as an agent`,
+      });
+    });
+    return { added: true };
+  }
+  return createInvitation(actor, { email, name: input.name, role: "agent", botIds: [botId] });
+}
+
+/**
  * Uses the link up and links the signed-in Neon Auth user to Billie: a new
  * team member with the invited role, or (for someone already on the team)
  * the same account, now signed in through this Neon Auth user.
@@ -181,14 +224,22 @@ export async function acceptInvitation(
       .returning();
     if (!inv)
       throw new AccountError(
-        "This link has expired or was already used. Ask an admin for a new one.",
+        "This link has expired or was already used. Ask a super admin for a new one.",
       );
     if (normaliseEmail(authUser.email) !== inv.email)
       throw new AccountError("This link is for a different email address.");
+    // Super admins invite anyone. An event manager's invitation is only ever
+    // for a new agent (inviteToBot), onto bots they still work on (below).
+    let managerInvite = false;
     if (inv.invitedBy) {
       const inviter = await tx.query.users.findFirst({ where: eq(users.id, inv.invitedBy) });
-      if (!inviter || inviter.status !== "active" || inviter.role !== "admin")
-        throw new AccountError("This invitation is no longer valid. Ask an admin for a new one.");
+      const byManager =
+        inviter?.status === "active" && inviter.role === "editor" && inv.role === "agent";
+      if (!inviter || inviter.status !== "active" || (inviter.role !== "admin" && !byManager))
+        throw new AccountError(
+          "This invitation is no longer valid. Ask a super admin for a new one.",
+        );
+      managerInvite = byManager;
     }
     // Whoever this Neon Auth user was linked to before stops being them.
     await tx
@@ -196,10 +247,15 @@ export async function acceptInvitation(
       .set({ authUserId: null, linkedAt: null })
       .where(and(eq(users.authUserId, authUser.id), sql`${users.email} <> ${inv.email}`));
     const existing = await tx.query.users.findFirst({ where: eq(users.email, inv.email) });
+    // An event manager's link never signs in an existing account.
+    if (existing && managerInvite)
+      throw new AccountError(
+        "This invitation is no longer valid. Ask a super admin for a new one.",
+      );
     let id: string;
     if (existing) {
       if (existing.status !== "active")
-        throw new AccountError("This account is suspended. Ask an admin to reactivate it.");
+        throw new AccountError("This account is suspended. Ask a super admin to reactivate it.");
       await tx
         .update(users)
         .set({ authUserId: authUser.id, linkedAt: startedAt })
@@ -218,13 +274,22 @@ export async function acceptInvitation(
         .returning({ id: users.id });
       id = u.id;
     }
-    // The bots the admin chose for them, if they still exist.
+    // The bots they were invited onto, if they still exist (and, from an
+    // event manager, only those the event manager still works on).
     const chosen = (inv.botIds as string[]) ?? [];
     if (chosen.length) {
       const live = await tx
         .select({ id: bots.id })
         .from(bots)
-        .where(and(inArray(bots.id, chosen), isNull(bots.deletedAt)));
+        .where(
+          and(
+            inArray(bots.id, chosen),
+            isNull(bots.deletedAt),
+            managerInvite && inv.invitedBy
+              ? sql`EXISTS (SELECT 1 FROM ${botMembers} m WHERE m.bot_id = ${bots.id} AND m.user_id = ${inv.invitedBy})`
+              : undefined,
+          ),
+        );
       for (const b of live) await addToBot(tx, b.id, id, inv.invitedBy);
     }
     await writeAudit(tx, {

@@ -117,7 +117,7 @@ export function BlueprintPanel({
           ) : null}
         </>
       ) : !canManage ? (
-        <Note>Not connected. An admin can connect BluePrint here.</Note>
+        <Note>Not connected. A super admin can connect BluePrint here.</Note>
       ) : null}
 
       {canManage && !linked ? (

@@ -172,7 +172,7 @@ export function GeneralForm({
               <span className="text-sm text-muted-foreground">working hours</span>
             </span>
           </Field>
-          <Field id="escalate" label="Tell admins after" error={errors.escalateAfterHours}>
+          <Field id="escalate" label="Tell super admins after" error={errors.escalateAfterHours}>
             <span className="flex items-center gap-2">
               <Input
                 id="escalate"

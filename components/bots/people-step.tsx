@@ -8,7 +8,12 @@ import { Button } from "@/components/ui/button";
 import { Chip, Note, Panel } from "@/components/ui/bits";
 import { Input, Label } from "@/components/ui/form";
 import { useRunner } from "@/components/ui/use-runner";
-import { saveRoutesAction, setBotPeopleAction, setSlackPeopleAction } from "@/app/actions/bots";
+import {
+  inviteToBotAction,
+  saveRoutesAction,
+  setBotPeopleAction,
+  setSlackPeopleAction,
+} from "@/app/actions/bots";
 import { MAX_ROUTES } from "@/lib/conversations/routes";
 
 type Person = {
@@ -22,21 +27,22 @@ type Person = {
 };
 
 const CAN: Record<Person["role"], string> = {
-  admin: "Admin: works on every bot",
-  editor: "Editor: runs the bot, its knowledge, Inbox, requests and emails",
+  admin: "Super admin: works on every bot",
+  editor: "Event manager: runs the bot, its knowledge, Inbox, requests, emails and agents",
   agent: "Agent: answers its Inbox, requests and emails",
 };
 
 /**
- * Who works on this bot. Admins tick editors and agents; admins work on
- * every bot. Only people on a bot see its chats, requests and emails, and
- * only they get its Teams messages.
+ * Who works on this bot. Super admins tick event managers and agents (and
+ * work on every bot themselves); event managers tick and invite agents. Only
+ * people on a bot see its chats, requests and emails, and only they get its
+ * Teams messages.
  */
 export function PeopleStep({
   botId,
   botName,
   people,
-  canManage,
+  manage,
   routes,
   canRoute,
   slack,
@@ -44,7 +50,8 @@ export function PeopleStep({
   botId: string;
   botName: string;
   people: Person[];
-  canManage: boolean;
+  /** Super admins: everyone. Event managers: the agents. Agents: nobody. */
+  manage: "everyone" | "agents" | "none";
   /** Who handles what: a topic, its words, and the person it goes to first. */
   routes: { id: string; topic: string; words: string[]; userId: string }[];
   canRoute: boolean;
@@ -56,6 +63,9 @@ export function PeopleStep({
     people.filter((p) => p.onBot && !p.everyBot).map((p) => p.id),
   );
   const { pending, run } = useRunner();
+  const canManage = manage !== "none";
+  const canTick = (p: Person) =>
+    manage === "everyone" || (manage === "agents" && p.role === "agent");
   const admins = people.filter((p) => p.everyBot && p.status === "active");
   const others = people.filter((p) => !p.everyBot && (p.status === "active" || p.onBot));
 
@@ -72,10 +82,15 @@ export function PeopleStep({
           <h2 className="text-[1.05rem]">Who works on {botName}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Only the people here see this bot&apos;s chats, requests and emails, and get its Teams
-            messages. Editors can also change the bot and its knowledge, and put it live.
+            messages. Event managers can also change the bot and its knowledge, put it live, and
+            choose its agents.
           </p>
         </div>
-        {!canManage ? <Note>Only admins choose who works on a bot.</Note> : null}
+        {manage === "none" ? (
+          <Note>Only super admins and this bot&apos;s event managers choose who works on it.</Note>
+        ) : manage === "agents" ? (
+          <Note>You choose the agents. Only a super admin can add or remove event managers.</Note>
+        ) : null}
         <ul className="flex flex-col gap-2" aria-label="People on the team">
           {others.map((p) => {
             const ticked = on.includes(p.id);
@@ -86,7 +101,7 @@ export function PeopleStep({
                     type="checkbox"
                     className="mt-1 size-4 accent-[var(--color-primary)]"
                     checked={ticked}
-                    disabled={!canManage}
+                    disabled={!canTick(p)}
                     aria-labelledby={`person-${p.id}-name`}
                     aria-describedby={`person-${p.id}-role`}
                     onChange={() =>
@@ -114,16 +129,22 @@ export function PeopleStep({
         </ul>
         {!others.length ? (
           <p className="text-sm text-muted-foreground">
-            No editors or agents yet. Invite them in{" "}
-            <Link href="/settings?tab=team" className="font-semibold text-primary">
-              Settings → Team
-            </Link>
-            .
+            {manage === "everyone" ? (
+              <>
+                No event managers or agents yet. Invite them below, or in{" "}
+                <Link href="/settings?tab=team" className="font-semibold text-primary">
+                  Settings → Team
+                </Link>
+                .
+              </>
+            ) : (
+              "No agents yet. Invite one below."
+            )}
           </p>
         ) : null}
         {admins.length ? (
           <p className="text-sm text-muted-foreground">
-            Always on it, as admins: {admins.map((a) => a.name || a.email).join(", ")}.
+            Always on it, as super admins: {admins.map((a) => a.name || a.email).join(", ")}.
           </p>
         ) : null}
         {canManage ? (
@@ -134,6 +155,7 @@ export function PeopleStep({
           </div>
         ) : null}
       </Panel>
+      {canManage ? <InviteAgent botId={botId} botName={botName} /> : null}
       <SlackPeople
         botId={botId}
         botName={botName}
@@ -153,6 +175,91 @@ export function PeopleStep({
         </Button>
       </div>
     </div>
+  );
+}
+
+/**
+ * Puts an agent on this bot: someone already an agent is added straight away;
+ * anyone new is invited as an agent on this bot (inviteToBotAction).
+ */
+function InviteAgent({ botId, botName }: { botId: string; botName: string }) {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [name, setName] = useState("");
+  const [result, setResult] = useState<string | null>(null);
+  const [link, setLink] = useState<string | null>(null);
+  const { pending, run } = useRunner();
+
+  function invite() {
+    setResult(null);
+    setLink(null);
+    run(() => inviteToBotAction({ botId, email, name }), {
+      done: (data) => {
+        if (data && "added" in data) setResult(`Done: they're now an agent on ${botName}.`);
+        else if (data && "link" in data) {
+          if (data.emailed) setResult(`Invitation sent to ${email.trim()}.`);
+          else {
+            setResult(
+              "Email isn't set up, so send them this link yourself. It works once and expires in 7 days.",
+            );
+            setLink(data.link);
+          }
+        }
+        setEmail("");
+        setName("");
+        router.refresh();
+      },
+    });
+  }
+
+  return (
+    <Panel className="flex flex-col gap-3" data-testid="invite-agent">
+      <div>
+        <h2 className="text-[1.05rem]">Add or invite an agent</h2>
+        <p className="mt-1 max-w-[68ch] text-sm text-muted-foreground">
+          Someone who&apos;s already an agent is put on {botName} straight away. Anyone new is
+          invited as an agent on this bot.
+        </p>
+      </div>
+      <div className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto]">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <Label htmlFor="invite-agent-email">Email</Label>
+          <Input
+            id="invite-agent-email"
+            type="email"
+            value={email}
+            maxLength={200}
+            placeholder="name@media10.com"
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </div>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <Label htmlFor="invite-agent-name">Name (optional)</Label>
+          <Input
+            id="invite-agent-name"
+            value={name}
+            maxLength={80}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </div>
+        <Button variant="primary" onClick={invite} disabled={pending || !email.trim()}>
+          Add or invite
+        </Button>
+      </div>
+      {result ? (
+        <p className="text-sm" role="status">
+          {result}
+        </p>
+      ) : null}
+      {link ? (
+        <Input
+          readOnly
+          value={link}
+          aria-label="Invitation link"
+          onFocus={(e) => e.target.select()}
+        />
+      ) : null}
+    </Panel>
   );
 }
 
@@ -389,7 +496,9 @@ function SlackPeople({
               </Button>
             </div>
           ) : (
-            <Note>Only admins choose who&apos;s told in Slack.</Note>
+            <Note>
+              Only super admins and this bot&apos;s event managers choose who&apos;s told in Slack.
+            </Note>
           )}
         </>
       )}

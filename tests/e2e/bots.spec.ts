@@ -273,7 +273,7 @@ test("build a bot with its own knowledge, test it and put it live", async ({ pag
   // Step 6: people. Priya (an agent) works on this bot; admins are on every bot.
   const people = page.getByTestId("people-step");
   await expect(people.getByRole("heading", { name: "Who works on Exhibitor Help" })).toBeVisible();
-  await expect(people).toContainText("Always on it, as admins: Umit Bozdag.");
+  await expect(people).toContainText("Always on it, as super admins: Umit Bozdag.");
   const priya = people.getByRole("checkbox", { name: "Priya Shah" });
   await expect(priya).not.toBeChecked();
   await priya.check();

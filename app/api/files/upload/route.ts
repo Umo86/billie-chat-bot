@@ -21,7 +21,8 @@ function refuse(error: string, status: number) {
  */
 export async function PUT(request: Request) {
   const bucket = r2Bucket();
-  if (!bucket) return refuse("File storage isn't set up. Ask an admin to bind the R2 bucket.", 400);
+  if (!bucket)
+    return refuse("File storage isn't set up. Ask a super admin to bind the R2 bucket.", 400);
 
   const actor = await getActor();
   if (!actor) return refuse("You're signed out. Sign in and try again.", 401);

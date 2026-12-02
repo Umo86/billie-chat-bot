@@ -160,7 +160,8 @@ describe("Neon Auth errors", () => {
     expect(classify({ code: "weak_password", status: 400 }).code).toBe("weak_password");
     expect(classify({ code: "NETWORK_DNS", status: 502 }).code).toBe("unavailable");
     expect(
-      classify({ message: "Billie is invite-only. Ask an admin to invite you.", status: 400 }).code,
+      classify({ message: "Billie is invite-only. Ask a super admin to invite you.", status: 400 })
+        .code,
     ).toBe("not_allowed");
     expect(classify({ code: "something_new", status: 500 }).code).toBe("unknown");
   });

@@ -15,7 +15,7 @@ import {
   suspendAction,
 } from "@/app/actions/settings";
 
-import { ROLE_HELP, roleWorksOnEveryBot, type Role } from "@/lib/authz";
+import { ROLE_HELP, ROLE_LABEL, roleWorksOnEveryBot, type Role } from "@/lib/authz";
 
 export function Team({
   me,
@@ -91,8 +91,8 @@ export function Team({
           <Field id="inv-role" label="Role">
             <Select id="inv-role" value={role} onChange={(e) => setRole(e.target.value as Role)}>
               <option value="agent">Agent</option>
-              <option value="editor">Editor</option>
-              <option value="admin">Admin</option>
+              <option value="editor">{ROLE_LABEL.editor}</option>
+              <option value="admin">{ROLE_LABEL.admin}</option>
             </Select>
           </Field>
           <Button type="submit" variant="primary" disabled={invite.pending}>
@@ -188,8 +188,8 @@ export function Team({
                   }
                   className="w-32"
                 >
-                  <option value="admin">Admin</option>
-                  <option value="editor">Editor</option>
+                  <option value="admin">{ROLE_LABEL.admin}</option>
+                  <option value="editor">{ROLE_LABEL.editor}</option>
                   <option value="agent">Agent</option>
                 </Select>
                 {m.id !== me ? (

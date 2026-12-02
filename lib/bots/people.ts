@@ -7,9 +7,10 @@ import { UserError } from "@/lib/errors";
 import { EVERY_BOT_ROLES, roleWorksOnEveryBot, type Actor, type Role } from "@/lib/authz";
 
 /**
- * Who works on each bot. Admins choose, on the bot's People step; admins
- * work on every bot and are never listed as members. Whoever makes a bot
- * is put on it.
+ * Who works on each bot, chosen on the bot's People step: super admins choose
+ * anyone, event managers choose the agents on their own bots. Super admins
+ * work on every bot and are never listed as members. Whoever makes a bot is
+ * put on it.
  */
 export type BotPerson = {
   id: string;
@@ -51,30 +52,44 @@ export async function addToBot(tx: DbOrTx, botId: string, userId: string, by: st
   await tx.insert(botMembers).values({ botId, userId, addedBy: by }).onConflictDoNothing();
 }
 
-/** Sets who works on a bot (editors and agents; admins are always on it). */
+/**
+ * Sets who works on a bot (event managers and agents; super admins are always
+ * on it). A super admin sets everyone. An event manager sets only the agents:
+ * the event managers already on the bot stay, and nobody else can be added.
+ */
 export async function setBotPeople(actor: Actor, botId: string, userIds: string[]): Promise<void> {
   const wanted = [...new Set(userIds)];
+  const agentsOnly = !roleWorksOnEveryBot(actor.role);
   await db.transaction(async (tx) => {
     const bot = await tx.query.bots.findFirst({
       where: and(eq(bots.id, botId), isNull(bots.deletedAt)),
     });
     if (!bot) throw new UserError("That bot no longer exists.");
-    const valid = wanted.length
-      ? (
-          await tx
-            .select({ id: users.id })
-            .from(users)
-            .where(and(inArray(users.id, wanted), notInArray(users.role, [...EVERY_BOT_ROLES])))
-        ).map((r) => r.id)
+    const current = await tx
+      .select({ userId: botMembers.userId, role: users.role })
+      .from(botMembers)
+      .innerJoin(users, eq(users.id, botMembers.userId))
+      .where(and(eq(botMembers.botId, botId), notInArray(users.role, [...EVERY_BOT_ROLES])));
+    const before = current.map((r) => r.userId);
+    const chosen = wanted.length
+      ? await tx
+          .select({ id: users.id, role: users.role })
+          .from(users)
+          .where(and(inArray(users.id, wanted), notInArray(users.role, [...EVERY_BOT_ROLES])))
       : [];
-    const before = (
-      await tx
-        .select({ userId: botMembers.userId })
-        .from(botMembers)
-        .innerJoin(users, eq(users.id, botMembers.userId))
-        .where(and(eq(botMembers.botId, botId), notInArray(users.role, [...EVERY_BOT_ROLES])))
-    ).map((r) => r.userId);
-    // Admins' rows (from before they were admins) are left alone: they'd be back on it if demoted.
+    let valid: string[];
+    if (agentsOnly) {
+      // Event managers on the bot stay on it; only agents come and go.
+      const managers = current.filter((r) => r.role !== "agent").map((r) => r.userId);
+      const newManager = chosen.find((r) => r.role !== "agent" && !managers.includes(r.id));
+      if (newManager) throw new UserError("Only a super admin can put an event manager on a bot.");
+      valid = [
+        ...new Set([...managers, ...chosen.filter((r) => r.role === "agent").map((r) => r.id)]),
+      ];
+    } else {
+      valid = chosen.map((r) => r.id);
+    }
+    // Super admins' rows (from before they were super admins) are left alone: they'd be back on it if demoted.
     const nonAdmins = tx
       .select({ id: users.id })
       .from(users)

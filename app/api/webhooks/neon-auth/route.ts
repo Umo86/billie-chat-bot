@@ -46,7 +46,7 @@ export async function POST(request: Request): Promise<Response> {
         ? { allowed: true }
         : {
             allowed: false,
-            error_message: "Billie is invite-only. Ask an admin to invite you.",
+            error_message: "Billie is invite-only. Ask a super admin to invite you.",
             error_code: "NOT_INVITED",
           },
     );

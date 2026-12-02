@@ -40,7 +40,10 @@ export function classify(error: UpstreamError): { code: AuthFailureCode; message
     code === "email_address_not_authorized" ||
     code === "user_banned"
   )
-    return { code: "not_allowed", message: "Billie is invite-only. Ask an admin to invite you." };
+    return {
+      code: "not_allowed",
+      message: "Billie is invite-only. Ask a super admin to invite you.",
+    };
   if (code === "email_not_confirmed")
     return {
       code: "unavailable",

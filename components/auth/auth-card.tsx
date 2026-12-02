@@ -100,7 +100,7 @@ export function SetUpForm({
   return (
     <Shell
       title="Set up Billie"
-      lede="Create the first account. It will be an admin, and can invite the rest of the team."
+      lede="Create the first account. It will be a super admin, and can invite the rest of the team."
     >
       {problem ? <Note tone="warn">{problem}</Note> : null}
       <form action={formAction} className="mt-4 flex flex-col gap-4">

@@ -11,7 +11,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
   const invitation = await invitationForToken(token);
   if (!invitation) {
     return (
-      <LinkProblem message="It has expired or was already used. Ask an admin to send you a new one." />
+      <LinkProblem message="It has expired or was already used. Ask a super admin or your event manager to send you a new one." />
     );
   }
   return (

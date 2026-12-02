@@ -169,7 +169,7 @@ export function LiveStep({
               <strong>WhatsApp.</strong>{" "}
               {channels.whatsapp
                 ? `Connected. People who message the show's WhatsApp number are asked whether they're visiting or exhibiting, then this bot answers ${bot.audience}.`
-                : "Not connected yet. An admin can connect the show's WhatsApp number in Settings."}
+                : "Not connected yet. A super admin can connect the show's WhatsApp number in Settings."}
             </p>
           </div>
           <div className="flex items-start gap-3">

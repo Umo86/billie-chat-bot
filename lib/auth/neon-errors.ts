@@ -9,7 +9,10 @@ export function classify(error: UpstreamError): { code: AuthFailureCode; message
   const message = String(error?.message ?? "");
   const status = Number(error?.status ?? 0);
   if (code === "not_invited" || /invite-only/i.test(message))
-    return { code: "not_allowed", message: "Billie is invite-only. Ask an admin to invite you." };
+    return {
+      code: "not_allowed",
+      message: "Billie is invite-only. Ask a super admin to invite you.",
+    };
   if (code.startsWith("network_") || status === 502 || status === 503 || status === 504)
     return {
       code: "unavailable",
@@ -24,7 +27,10 @@ export function classify(error: UpstreamError): { code: AuthFailureCode; message
   if (code === "bad_jwt" || /token/i.test(message))
     return { code: "invalid_token", message: "This link has expired. Ask for a new one." };
   if (status === 403 || code === "feature_not_supported")
-    return { code: "not_allowed", message: "Billie is invite-only. Ask an admin to invite you." };
+    return {
+      code: "not_allowed",
+      message: "Billie is invite-only. Ask a super admin to invite you.",
+    };
   if (code === "over_request_rate_limit" || status === 429)
     return {
       code: "unavailable",

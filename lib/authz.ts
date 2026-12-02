@@ -4,10 +4,15 @@
  * belongs to a bot also asks `canOnBot`. Pure; the permission matrix is
  * tested row by row in tests/unit/authz.test.ts.
  *
- * Admin: everything, on every bot. Editor: the bots they work on (settings,
- * knowledge, going live), plus those bots' Inbox, requests and emails.
- * Agent: the Inbox, requests and emails of the bots they work on. Admins
- * choose who works on each bot; whoever makes a bot works on it.
+ * Shown as Super admin, Event manager and Agent (ROLE_LABEL); stored as
+ * admin, editor and agent.
+ *
+ * Super admin (admin): everything, on every bot. Event manager (editor): the
+ * bots they work on (settings, knowledge, going live), those bots' Inbox,
+ * requests and emails, and the agents on them (team.bot: adding, removing and
+ * inviting agents; never other event managers or super admins). Agent: the
+ * Inbox, requests and emails of the bots they work on. Whoever makes a bot
+ * works on it.
  */
 export type Role = "admin" | "editor" | "agent";
 
@@ -33,6 +38,7 @@ export const ACTIONS = [
   "reports.view",
   "reminders.send",
   "team.manage",
+  "team.bot",
   "settings.manage",
   "data.export",
   "data.delete",
@@ -55,6 +61,8 @@ const MATRIX: Record<Action, readonly Role[]> = {
   // Deadline reminders go to many exhibitors at once: people who run the bot.
   "reminders.send": ["admin", "editor"],
   "team.manage": ["admin"],
+  // The agents on a bot they work on (with canOnBot); see lib/bots/people.ts.
+  "team.bot": ["admin", "editor"],
   "settings.manage": ["admin"],
   "data.export": ["admin"],
   "data.delete": ["admin"],
@@ -114,14 +122,14 @@ export function assertCan(actor: Actor | null | undefined, action: Action): asse
 }
 
 export const ROLE_LABEL: Record<Role, string> = {
-  admin: "Admin",
-  editor: "Editor",
+  admin: "Super admin",
+  editor: "Event manager",
   agent: "Agent",
 };
 
 export const ROLE_HELP: Record<Role, string> = {
-  admin: "Everything, on every bot, including the team, settings and connections.",
+  admin: "Total control: every bot, the team, settings, connections and the AI.",
   editor:
-    "Builds and runs the bots they're on: knowledge, rules, going live, and their Inbox, requests and emails.",
+    "Runs the bots they're on: knowledge, rules, going live, their Inbox, requests and emails, and the agents on them.",
   agent: "Answers the Inbox, requests and emails of the bots they're on.",
 };

@@ -407,7 +407,7 @@ async function actorFor(slackUserId: string): Promise<Actor | null> {
 }
 
 const NOT_ON_BILLIE =
-  "Only people on Billie who work on this bot can answer here. Ask an admin to add you, with the same email as your Slack account.";
+  "Only people on Billie who work on this bot can answer here. Ask a super admin to add you, with the same email as your Slack account.";
 
 export type ThreadReply = {
   channel: string;

@@ -444,7 +444,7 @@ export default async function SettingsPage({
     <>
       <PageHeader
         title="Settings"
-        lede="The team, privacy, alerts, connections and the AI. Admins only."
+        lede="The team, privacy, alerts, connections and the AI. Super admins only."
       />
       <TabsNav
         label="Settings sections"

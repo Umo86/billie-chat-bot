@@ -77,8 +77,8 @@ export async function signIn(_prev: ActionResult | null, form: FormData): Promis
     await auth.signOut();
     return no(
       member?.status === "suspended"
-        ? "Your access to Billie has been suspended. Ask an admin if this is a mistake."
-        : "This account isn't on the Billie team. Ask an admin to invite you.",
+        ? "Your access to Billie has been suspended. Ask a super admin if this is a mistake."
+        : "This account isn't on the Billie team. Ask a super admin to invite you.",
     );
   }
   redirect("/");
@@ -146,7 +146,7 @@ export async function acceptInvite(
 
   const invitation = await invitationForToken(token);
   if (!invitation)
-    return no("This link has expired or was already used. Ask an admin for a new one.");
+    return no("This link has expired or was already used. Ask a super admin for a new one.");
   const startedAt = new Date();
   const signedIn = await signUpOrIn(invitation.email, password, name || invitation.fullName);
   if (!signedIn.ok) return no(signedIn.message);

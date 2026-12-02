@@ -97,7 +97,7 @@ export default async function KnowledgePage({
         >
           {ids === null
             ? "Each bot has its own knowledge. Create a bot, then add the exhibitor manual, price lists and the show's FAQ to it."
-            : "You see the knowledge of the bots you work on. An admin can put you on a bot, or you can create one."}
+            : "You see the knowledge of the bots you work on. A super admin can put you on a bot, or you can create one."}
         </EmptyState>
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">

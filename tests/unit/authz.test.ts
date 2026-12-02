@@ -34,6 +34,7 @@ const MATRIX: Record<(typeof ACTIONS)[number], [boolean, boolean, boolean]> = {
   "reports.view": [true, true, false],
   "reminders.send": [true, true, false],
   "team.manage": [true, false, false],
+  "team.bot": [true, true, false],
   "settings.manage": [true, false, false],
   "data.export": [true, false, false],
   "data.delete": [true, false, false],

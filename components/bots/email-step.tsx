@@ -268,7 +268,7 @@ export function EmailStep({
                 <strong>Managed by:</strong> {manager ? manager.name : "nobody yet"}
               </p>
             ) : null}
-            <Note>Only admins can change the mailbox and the Teams channel.</Note>
+            <Note>Only super admins can change the mailbox and the Teams channel.</Note>
           </div>
         )}
       </Panel>

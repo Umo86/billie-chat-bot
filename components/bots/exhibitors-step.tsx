@@ -109,7 +109,7 @@ export function ExhibitorsStep({
   const waiting = !list
     ? "Upload the exhibitor list first."
     : !emailReady && !manual
-      ? "Signing in needs email sending set up (an admin adds RESEND_API_KEY and EMAIL_FROM), or BluePrint connected below."
+      ? "Signing in needs email sending set up (a super admin adds RESEND_API_KEY and EMAIL_FROM), or BluePrint connected below."
       : null;
 
   return (
@@ -365,7 +365,7 @@ export function ExhibitorsStep({
             </p>
           </div>
         ) : null}
-        {!canEdit ? <Note>Only editors can change this.</Note> : null}
+        {!canEdit ? <Note>Only event managers and super admins can change this.</Note> : null}
       </Panel>
 
       {children}

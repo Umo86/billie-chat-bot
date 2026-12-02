@@ -445,7 +445,7 @@ export function ReminderReview({
           </div>
         </div>
       ) : open ? (
-        <Note>Only editors and admins can send reminders.</Note>
+        <Note>Only event managers and super admins can send reminders.</Note>
       ) : null}
       {batch.status === "discarded" || batch.status === "sent" ? (
         <div>
