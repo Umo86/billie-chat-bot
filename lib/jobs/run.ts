@@ -196,7 +196,7 @@ export async function queueWebRefresh(now = new Date()): Promise<number> {
 }
 
 /**
- * Once a minute (Vercel Cron). The sweep of the event mailboxes is queued
+ * Every 15 minutes (a Cron Trigger, worker.ts). The sweep of the event mailboxes is queued
  * here so it runs once however many instances call, and only when
  * Microsoft 365 is connected and a bot has a mailbox switched on.
  */
@@ -255,7 +255,7 @@ export async function minuteTick(now = new Date()) {
   return runJobsNow({ budgetMs: 50_000, long: true });
 }
 
-/** Once a day (Vercel Cron). */
+/** Once a day at 05:00 UTC (a Cron Trigger, worker.ts). */
 export async function dailyTick(now = new Date()) {
   const day = now.toISOString().slice(0, 10);
   await enqueue("retention", {}, { dedupeKey: `retention:${day}` });

@@ -10,8 +10,9 @@ import { safeError } from "@/lib/errors";
  * one) under a lease; a worker that dies leaves the lease to run out and the
  * job is retried. Failures back off exponentially; after max attempts the
  * job stays "failed" for a person to see. Work is kicked straight after the
- * request that queued it (lib/jobs/kick.ts) and swept every 15 minutes by
- * Vercel Cron (/api/cron/jobs).
+ * request that queued it (lib/jobs/kick.ts: a message on the billie-jobs
+ * queue on the Worker) and swept every 15 minutes by a Cron Trigger
+ * (/api/cron/jobs).
  */
 export type JobKind =
   | "ingest_source"
@@ -95,9 +96,10 @@ export async function enqueue(
 }
 
 /**
- * Jobs that can take minutes (one long Claude call): only run where the
- * function has the time, the every-minute sweep and the pages that queue
- * them (maxDuration 300), never straight after a chat message (60 seconds).
+ * Jobs that can take minutes (one long Claude call): only run where there's
+ * the time: the Worker's queue handler and cron sweeps (15 minutes), or
+ * after a page that queues them off the Worker; never in the 30 seconds
+ * left after a response.
  */
 export const LONG_KINDS: JobKind[] = [
   "knowledge_check",

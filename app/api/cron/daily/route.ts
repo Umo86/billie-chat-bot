@@ -1,6 +1,6 @@
 import { cronAuthorised } from "@/lib/cron";
 
-/** Once a day (vercel.json): retention deletes, re-reading web pages, Monday's summary. */
+/** Once a day (a Cron Trigger, worker.ts): retention deletes, re-reading web pages, Monday's summary. */
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 

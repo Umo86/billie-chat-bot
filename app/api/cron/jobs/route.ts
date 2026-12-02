@@ -1,7 +1,8 @@
 import { cronAuthorised } from "@/lib/cron";
 
 /**
- * Every 15 minutes (vercel.json): checks the event mailboxes and works through
+ * Every 15 minutes (a Cron Trigger in wrangler.jsonc, called inside the Worker
+ * by worker.ts): checks the event mailboxes and works through
  * queued jobs (reading files, drafting emails, alerts, WhatsApp). Most jobs
  * already ran straight after the request that queued them; this is the
  * safety net that retries failures and picks up anything left over. Not
