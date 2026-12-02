@@ -73,10 +73,10 @@ export function authProblem(env: Env = process.env): string | null {
   const mode = authMode(env);
   if (mode === "local") return null;
   if (mode === "none")
-    return "Sign-in isn't set up yet. Add NEON_AUTH_BASE_URL with wrangler secret put, then deploy again.";
+    return "Sign-in isn't set up yet. An admin needs to add the Neon Auth address to Billie's settings on Cloudflare. The steps are in docs/cloudflare.md.";
   if (!neonAuthBaseUrl(env)) return "NEON_AUTH_BASE_URL must be the https Auth URL from Neon.";
   if (!neonCookieSecret(env))
-    return "Add the NEON_AUTH_COOKIE_SECRET secret (32 or more random characters) with wrangler secret put, then deploy again.";
+    return "Sign-in isn't set up yet. An admin needs to add a sign-in cookie secret (32 or more random characters) to Billie's settings on Cloudflare. The steps are in docs/cloudflare.md.";
   return null;
 }
 
