@@ -24,13 +24,14 @@
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",
-      "id": "REPLACE_WITH_HYPERDRIVE_ID",
+      "id": "e35268b92d90420d8efd5ece059fb991",
       "localConnectionString": "postgres://postgres:postgres@localhost:5432/billie_e2e",
     },
   ],
-  // Uploaded files (knowledge sources). Create it in the dashboard (R2 → Create bucket,
-  // location hint Western Europe), or: npx wrangler r2 bucket create billie-files --location weur
-  "r2_buckets": [{ "binding": "FILES", "bucket_name": "billie-files" }],
+  // Uploaded files (knowledge sources), kept in the EU. Created in the dashboard
+  // (R2 → Create bucket → Specify jurisdiction → European Union), or:
+  // npx wrangler r2 bucket create billie-files --jurisdiction eu
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "billie-files", "jurisdiction": "eu" }],
   // Long jobs (reading a whole website, the knowledge check) start straight away on this
   // queue, whose consumer has 15 minutes; work after a response only has 30 seconds.
   // Create it with: npx wrangler queues create billie-jobs
@@ -52,6 +53,6 @@
     "APP_ENV": "production",
     // Neon Auth's address for the production branch (not a secret).
     "NEON_AUTH_BASE_URL": "https://ep-quiet-river-zai6xbzn.neonauth.c-2.eu-west-2.aws.neon.tech/neondb/auth",
-    "NEXT_PUBLIC_APP_URL": "REPLACE_WITH_APP_ADDRESS",
+    "NEXT_PUBLIC_APP_URL": "https://billie.billiechatbot.workers.dev",
   },
 }
