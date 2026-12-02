@@ -74,12 +74,16 @@ normal deploy, because it touches data that already exists.
    ```
    DATABASE_URL="$SUPABASE_DATABASE_URL" pnpm migrate-auth-to-supabase
    ```
-   It clears the stale link on every account and prints a fresh sign-in
-   link per active person (the same kind an admin's "re-invite" sends) —
-   send each one to that person. Using it lets them choose a password,
-   which creates their Supabase Auth account and re-links it to their
-   existing Billie account (same role, same bots). It sends no email
-   itself, so it works whether or not SMTP is set up yet.
+   For each active person not yet in Supabase's `auth.users`, it clears
+   the stale link and prints a fresh sign-in link (the same kind an
+   admin's "re-invite" sends) — send each one to that person. Using it
+   lets them choose a password, which creates their Supabase Auth account
+   and re-links it to their existing Billie account (same role, same
+   bots). It sends no email itself, so it works whether or not SMTP is
+   set up yet. It refuses to run against a database without
+   `auth.users`, and it's safe to run again: people already on Supabase,
+   or with an open link, are left alone (re-invite them from Team for a
+   new link).
 4. **Update Vercel's environment variables** (Production): set
    `DATABASE_URL`, `DIRECT_DATABASE_URL`, `SUPABASE_URL`,
    `SUPABASE_ANON_KEY`. Leave `NEON_AUTH_BASE_URL` in place or remove it —
