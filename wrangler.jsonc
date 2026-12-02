@@ -26,8 +26,26 @@
       "localConnectionString": "postgres://postgres:postgres@localhost:5432/billie_e2e",
     },
   ],
-  // Uploaded files (knowledge sources). Create it with: npx wrangler r2 bucket create billie-files
+  // Uploaded files (knowledge sources). Create it in the dashboard (R2 → Create bucket,
+  // location hint Western Europe), or: npx wrangler r2 bucket create billie-files --location weur
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "billie-files" }],
+  // Long jobs (reading a whole website, the knowledge check) start straight away on this
+  // queue, whose consumer has 15 minutes; work after a response only has 30 seconds.
+  // Create it with: npx wrangler queues create billie-jobs
+  "queues": {
+    "producers": [{ "binding": "JOBS", "queue": "billie-jobs" }],
+    "consumers": [
+      {
+        "queue": "billie-jobs",
+        "max_batch_size": 10,
+        "max_batch_timeout": 1,
+        "max_retries": 2,
+        "max_concurrency": 1,
+      },
+    ],
+  },
+  // The Worker itself: the middleware asks the app for a chat frame's policy this way.
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "billie" }],
   "vars": {
     "APP_ENV": "production",
     "NEXT_PUBLIC_APP_URL": "REPLACE_WITH_APP_ADDRESS",

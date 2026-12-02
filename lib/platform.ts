@@ -23,7 +23,21 @@ type Bindings = {
   HYPERDRIVE?: { connectionString: string };
   /** The R2 bucket for uploaded files. */
   FILES?: R2BucketLike;
+  /** The queue that starts long jobs straight away (a consumer has 15 minutes). */
+  JOBS?: { send(body: unknown): Promise<unknown> };
+  /** This Worker itself, for the middleware to ask the app things without leaving Cloudflare. */
+  WORKER_SELF_REFERENCE?: { fetch(request: Request): Promise<Response> };
 };
+
+/** This request's Cloudflare bindings, or null when not on Cloudflare (or outside a request). */
+export function cloudflareBindings(): Bindings | null {
+  if (!onCloudflare()) return null;
+  try {
+    return cloudflareContext().env;
+  } catch {
+    return null;
+  }
+}
 
 /** The few R2 methods Billie uses (keeps @cloudflare/workers-types out of the app's types). */
 export type R2BucketLike = {

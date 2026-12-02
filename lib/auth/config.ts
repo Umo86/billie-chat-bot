@@ -1,4 +1,3 @@
-import { isProduction } from "@/lib/platform";
 /**
  * Sign-in configuration: pure functions of the environment (tested in
  * tests/unit/auth-config.test.ts).
@@ -8,6 +7,7 @@ import { isProduction } from "@/lib/platform";
  * they may do in Billie (role, suspended or not) is ours, in the users table.
  */
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { isProduction } from "@/lib/platform";
 
 type Env = Record<string, string | undefined>;
 
@@ -24,6 +24,14 @@ export const LINK_GRACE_MS = 60_000;
 export type AuthMode = "supabase" | "neon" | "local" | "none";
 
 /**
+ * A real deployment (Vercel, or live on Cloudflare), as opposed to a laptop
+ * or the test suite. The local conveniences below are refused on one.
+ */
+export function deployed(env: Env = process.env): boolean {
+  return Boolean(env.VERCEL) || isProduction(env);
+}
+
+/**
  * "supabase" whenever SUPABASE_URL and SUPABASE_ANON_KEY are both set (the
  * target, once the VPS is wired up). "neon" whenever NEON_AUTH_BASE_URL is
  * set instead. "local" is an in-memory stand-in for automated tests and
@@ -34,7 +42,7 @@ export type AuthMode = "supabase" | "neon" | "local" | "none";
 export function authMode(env: Env = process.env): AuthMode {
   if (supabaseUrl(env) && supabaseAnonKey(env)) return "supabase";
   if (env.NEON_AUTH_BASE_URL?.trim()) return "neon";
-  if (env.BILLIE_LOCAL_AUTH === "1" && !env.VERCEL && !isProduction(env)) return "local";
+  if (env.BILLIE_LOCAL_AUTH === "1" && !deployed(env)) return "local";
   return "none";
 }
 
@@ -77,12 +85,13 @@ export function supabaseAnonKey(env: Env = process.env): string | null {
 /**
  * A key for one low-stakes purpose (hashing rate-limit buckets, marking
  * checked chat-frame requests), derived from CRON_SECRET. A fixed value is
- * used only off Vercel. Never used for sessions: see neonCookieSecret.
+ * used only locally, never on a deployment. Never used for sessions: see
+ * neonCookieSecret.
  */
 export function derivedSecret(purpose: string, env: Env = process.env): string | null {
   const cron = env.CRON_SECRET?.trim();
   if (cron) return createHmac("sha256", cron).update(`billie:${purpose}:v1`).digest("hex");
-  if (!env.VERCEL) return `billie-local-${purpose}-secret-not-for-production`;
+  if (!deployed(env)) return `billie-local-${purpose}-secret-not-for-production`;
   return null;
 }
 
@@ -113,7 +122,7 @@ export function authProblem(env: Env = process.env): string | null {
  * admin account on a fresh site. Locally, without CRON_SECRET, it isn't asked.
  */
 export function setupCodeRequired(env: Env = process.env): boolean {
-  return Boolean(env.CRON_SECRET?.trim()) || Boolean(env.VERCEL);
+  return Boolean(env.CRON_SECRET?.trim()) || deployed(env);
 }
 
 export function setupCodeValid(code: string, env: Env = process.env): boolean {
@@ -133,7 +142,7 @@ export function setupCodeValid(code: string, env: Env = process.env): boolean {
 export function firstAdminAllowed(email: string, env: Env = process.env): boolean {
   const required = env.FIRST_ADMIN_EMAIL?.trim().toLowerCase();
   if (required) return email.trim().toLowerCase() === required;
-  return !env.VERCEL;
+  return !deployed(env);
 }
 
 export function passwordProblem(password: string): string | null {

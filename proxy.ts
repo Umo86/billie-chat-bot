@@ -6,10 +6,10 @@ import { frameMark } from "@/lib/chat/frame-mark";
 /**
  * Runs before two kinds of page:
  *
- * - Staff pages: Neon Auth's middleware checks the session and refreshes its
- *   cookies, sending signed-out people to /login. The pages then decide what
+ * - Staff pages: the sign-in provider (Supabase Auth, or Neon Auth's
+ *   middleware) checks the session and refreshes its cookies. The pages then decide what
  *   the person may do (lib/auth/actor.ts), so this step is a convenience,
- *   never the lock: when sign-in isn't fully set up or Neon Auth fails, the
+ *   never the lock: when sign-in isn't fully set up or the provider fails, the
  *   request goes on and the page shows what's wrong instead of an error.
  * - The chat frame (/embed/<bot>): its Content-Security-Policy says which
  *   websites may show it (frame-ancestors), from the bot's allowed websites.
@@ -43,11 +43,11 @@ async function supabaseSession(request: NextRequest): Promise<NextResponse> {
         },
       },
     });
-    // Revalidates and, if the access token has gone stale, refreshes it,
-    // writing the new cookies into the response above.
-    await supabase.auth.getUser();
+    // Refreshes the access token if it has gone stale (writing the new
+    // cookies into the response above) and checks its signature.
+    await supabase.auth.getClaims();
   } catch (err) {
-    console.error("session refresh failed", err instanceof Error ? err.message : err);
+    console.error("session refresh failed", describe(err));
     return NextResponse.next();
   }
   return response;
@@ -76,6 +76,38 @@ async function staffSession(request: NextRequest): Promise<NextResponse> {
   return response;
 }
 
+/** An error with its cause (a failed query hides the real reason there). */
+function describe(err: unknown): string {
+  if (!(err instanceof Error)) return String(err);
+  const cause = err.cause instanceof Error ? ` (${err.cause.message})` : "";
+  return err.message + cause;
+}
+
+/**
+ * The bot's frame-ancestors. On Cloudflare the middleware's bundle has no
+ * Workers Postgres driver, so it asks the app itself through the Worker's
+ * own binding (never leaving Cloudflare); on Vercel it reads the database.
+ */
+async function frameAncestors(request: NextRequest, slug: string): Promise<string> {
+  const { cloudflareBindings, onCloudflare } = await import("@/lib/platform");
+  if (onCloudflare()) {
+    const self = cloudflareBindings()?.WORKER_SELF_REFERENCE;
+    if (!self) throw new Error("the WORKER_SELF_REFERENCE binding is missing");
+    const { internalMark } = await import("@/lib/chat/frame-mark");
+    const res = await self.fetch(
+      new Request(new URL(`/api/internal/frame-policy/${slug}`, request.nextUrl.origin), {
+        headers: { "x-billie-internal": internalMark() },
+      }),
+    );
+    if (!res.ok) throw new Error(`frame policy answered ${res.status}`);
+    const { ancestors } = (await res.json()) as { ancestors?: unknown };
+    if (typeof ancestors !== "string") throw new Error("frame policy answered without one");
+    return ancestors;
+  }
+  const { frameAncestorsFor } = await import("@/lib/chat/frame-policy");
+  return frameAncestorsFor(slug);
+}
+
 const policies = new Map<string, { csp: string; at: number }>();
 const POLICY_TTL_MS = 30_000;
 
@@ -84,10 +116,9 @@ async function chatFrame(request: NextRequest, slug: string): Promise<NextRespon
   if (!hit || Date.now() - hit.at > POLICY_TTL_MS) {
     let ancestors = "'self'";
     try {
-      const { frameAncestorsFor } = await import("@/lib/chat/frame-policy");
-      ancestors = await frameAncestorsFor(slug);
+      ancestors = await frameAncestors(request, slug);
     } catch (err) {
-      console.error("frame policy unavailable", err instanceof Error ? err.message : err);
+      console.error("frame policy unavailable", describe(err));
     }
     hit = { csp: cspWithAncestors(ancestors), at: Date.now() };
     if (policies.size > 500) policies.clear();

@@ -2,6 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { supabaseAnonKey, supabaseUrl } from "./config";
+import { sessionFromClaims } from "./supabase-claims";
 import { classify, type UpstreamError } from "./supabase-errors";
 import type { AuthProvider, AuthResult, AuthUser } from "./provider";
 
@@ -37,7 +38,6 @@ async function serverClient() {
 type SupabaseUser = {
   id: string;
   email?: string | null;
-  last_sign_in_at?: string | null;
   user_metadata?: Record<string, unknown>;
 };
 
@@ -56,18 +56,13 @@ export function supabaseProvider(): AuthProvider {
     name: "supabase",
     async getSession() {
       const supabase = await serverClient();
-      // getUser() revalidates against Supabase rather than trusting the
-      // cookie's own claims (Supabase's own guidance for server-side code).
-      const { data, error } = await supabase.auth.getUser();
-      if (error || !data.user) return null;
-      const user = toUser(data.user);
-      if (!user) return null;
-      // last_sign_in_at only moves on a real sign-in, never on the silent
-      // token refreshes the middleware does, so it's the same "did this
-      // session start after the account was linked to Billie?" signal Neon
-      // Auth gave us as session.createdAt.
-      const createdAt = data.user.last_sign_in_at ? new Date(data.user.last_sign_in_at) : null;
-      return { user, createdAt };
+      // getClaims() checks the access token's signature (against the
+      // project's keys, or by asking Supabase for older projects): never the
+      // cookie's own say-so. The session start comes from the token's `amr`,
+      // which is per session; see sessionFromClaims().
+      const { data, error } = await supabase.auth.getClaims();
+      if (error || !data?.claims) return null;
+      return sessionFromClaims(data.claims);
     },
     async signIn(email, password) {
       const supabase = await serverClient();
@@ -113,6 +108,9 @@ export function supabaseProvider(): AuthProvider {
       });
       if (verifyError) return fail(verifyError);
       const { error } = await supabase.auth.updateUser({ password: newPassword });
+      // Either way, don't leave the link's session behind: Billie sends
+      // people to sign in with the new password (and the link is used up).
+      await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
       return error ? fail(error) : { ok: true, data: undefined };
     },
   };

@@ -13,26 +13,47 @@ type Handler = {
 };
 type ExecutionContext = { waitUntil(p: Promise<unknown>): void; passThroughOnException(): void };
 
-/** Daily at 05:00 UTC; everything else is the every-minute sweep. */
+/** Daily at 05:00 UTC; the other schedule is the sweep every 15 minutes. */
 const DAILY = "0 5 * * *";
 
 const app = handler as Handler;
+
+/** The app's own address, for calling its routes from here (an internal one if unset). */
+function base(env: Env): string {
+  try {
+    return new URL(env.NEXT_PUBLIC_APP_URL?.trim() ?? "").origin;
+  } catch {
+    return "https://billie.workers.internal";
+  }
+}
+
+/** Calls one of the app's cron routes, with CRON_SECRET, inside this invocation. */
+async function run(path: string, env: Env, ctx: ExecutionContext): Promise<void> {
+  const res = await app.fetch(
+    new Request(new URL(path, base(env)), {
+      headers: { authorization: `Bearer ${env.CRON_SECRET ?? ""}` },
+    }),
+    env,
+    ctx,
+  );
+  // A failed run shows as failed in Cloudflare's dashboard (Workers → billie → Logs).
+  if (!res.ok) throw new Error(`${path} answered ${res.status}`);
+}
 
 const worker = {
   fetch: app.fetch,
 
   async scheduled(event: { cron: string }, env: Env, ctx: ExecutionContext): Promise<void> {
-    const path = event.cron === DAILY ? "/api/cron/daily" : "/api/cron/jobs";
-    const base = env.NEXT_PUBLIC_APP_URL?.trim() || "https://billie.workers.internal";
-    const res = await app.fetch(
-      new Request(new URL(path, base), {
-        headers: { authorization: `Bearer ${env.CRON_SECRET ?? ""}` },
-      }),
-      env,
-      ctx,
-    );
-    // A failed run shows as failed in Cloudflare's dashboard (Workers → billie → Logs).
-    if (!res.ok) throw new Error(`${path} answered ${res.status}`);
+    await run(event.cron === DAILY ? "/api/cron/daily" : "/api/cron/jobs", env, ctx);
+  },
+
+  /**
+   * The JOBS queue (lib/jobs/kick.ts): a long job was just queued. One run
+   * works through everything due, long jobs included, so a batch of
+   * messages needs only one. A queue invocation has 15 minutes.
+   */
+  async queue(_batch: unknown, env: Env, ctx: ExecutionContext): Promise<void> {
+    await run("/api/cron/jobs?only=jobs", env, ctx);
   },
 };
 

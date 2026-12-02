@@ -18,6 +18,11 @@ export function classify(error: UpstreamError): { code: AuthFailureCode; message
     return { code: "user_exists", message: "There is already a sign-in for this email." };
   if (code === "weak_password")
     return { code: "weak_password", message: "Choose a longer password (at least 10 characters)." };
+  if (code === "same_password")
+    return {
+      code: "weak_password",
+      message: "Choose a password you haven't used here before. Ask for a new link to try again.",
+    };
   if (
     code === "bad_jwt" ||
     code === "session_not_found" ||

@@ -42,7 +42,7 @@ import {
   whatsappConfigured,
 } from "@/lib/config";
 import { appDatabaseUrl, describeDatabase, isNeon } from "@/lib/db/urls";
-import { onCloudflare } from "@/lib/platform";
+import { cloudflareBindings, onCloudflare } from "@/lib/platform";
 import { storageBackend } from "@/lib/storage";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -149,6 +149,8 @@ export default async function SettingsPage({
   } else {
     const base = appUrl();
     const dbUrl = appDatabaseUrl();
+    // On Cloudflare the app reaches Postgres through the Hyperdrive binding, not DATABASE_URL.
+    const hyperdrive = Boolean(cloudflareBindings()?.HYPERDRIVE);
     const [mailboxes, direct, slack, s] = await Promise.all([
       mailboxOverview(),
       directLinkLabel(),
@@ -159,11 +161,13 @@ export default async function SettingsPage({
     const rows: { name: string; ok: boolean; detail: string; vars?: string }[] = [
       {
         name: "Database",
-        ok: Boolean(dbUrl),
-        detail: dbUrl
-          ? `${isNeon(dbUrl) ? "Neon Postgres" : authMode() === "supabase" ? "Supabase Postgres" : "Postgres"} · ${describeDatabase(dbUrl)}`
-          : "Not set up",
-        vars: "DATABASE_URL, DIRECT_DATABASE_URL",
+        ok: hyperdrive || Boolean(dbUrl),
+        detail: hyperdrive
+          ? "Postgres through Cloudflare Hyperdrive"
+          : dbUrl
+            ? `${isNeon(dbUrl) ? "Neon Postgres" : "Postgres"} · ${describeDatabase(dbUrl)}`
+            : "Not set up",
+        vars: hyperdrive ? "HYPERDRIVE (binding)" : "DATABASE_URL, DIRECT_DATABASE_URL",
       },
       {
         name: "Sign-in",
@@ -176,7 +180,7 @@ export default async function SettingsPage({
               : authMode() === "local"
                 ? "Test stand-in (not for real use)"
                 : "Not set up",
-        vars: "SUPABASE_URL, SUPABASE_ANON_KEY",
+        vars: authMode() === "neon" ? "NEON_AUTH_BASE_URL" : "SUPABASE_URL, SUPABASE_ANON_KEY",
       },
       {
         name: "Claude (answers and drafts)",

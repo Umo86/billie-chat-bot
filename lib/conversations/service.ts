@@ -1021,7 +1021,8 @@ export async function hasExpiredWaiting(now = new Date()): Promise<boolean> {
 /**
  * Live chats nobody from the team has answered in WAIT_MINUTES: Billie asks
  * for the person's details instead (or, knowing who they are, makes it a
- * ticket), so nobody waits on a chat no one is watching. Every minute.
+ * ticket), so nobody waits on a chat no one is watching. Checked by the sweep
+ * and whenever the chat is looked at.
  */
 export async function expireWaiting(now = new Date()): Promise<number> {
   const cutoff = new Date(now.getTime() - WAIT_MINUTES * 60_000);

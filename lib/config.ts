@@ -1,8 +1,9 @@
-import { isProduction } from "@/lib/platform";
 /**
  * Configuration read from the environment. No secrets are returned from
  * here; modules that need a key read it themselves, server-side only.
  */
+import { isProduction } from "@/lib/platform";
+
 type Env = Record<string, string | undefined>;
 
 /** Product name in the app and emails (config, never hard-coded). */

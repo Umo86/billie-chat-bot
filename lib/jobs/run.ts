@@ -189,7 +189,7 @@ export async function queueWebRefresh(now = new Date()): Promise<number> {
 }
 
 /**
- * Once a minute (Vercel Cron). The sweep of the event mailboxes is queued
+ * Every 15 minutes (the cron sweep). The sweep of the event mailboxes is queued
  * here so it runs once however many instances call, and only when
  * Microsoft 365 is connected and a bot has a mailbox switched on.
  */

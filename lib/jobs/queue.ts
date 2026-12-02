@@ -96,8 +96,8 @@ export async function enqueue(
 
 /**
  * Jobs that can take minutes (one long Claude call): only run where the
- * function has the time, the every-minute sweep and the pages that queue
- * them (maxDuration 300), never straight after a chat message (60 seconds).
+ * function has the time: the 15-minute sweep, the pages that queue
+ * them (maxDuration 300) or Cloudflare's JOBS queue, never straight after a chat message.
  */
 export const LONG_KINDS: JobKind[] = [
   "knowledge_check",

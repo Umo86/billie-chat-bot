@@ -257,7 +257,11 @@ export function LookForm({
           value={look.audience}
           onChange={(v) => {
             set("audience", v);
-            setErrors(({ audience: _chosen, ...rest }) => rest);
+            setErrors((prev) => {
+              const rest = { ...prev };
+              delete rest.audience;
+              return rest;
+            });
           }}
           error={err("audience")}
           note={
