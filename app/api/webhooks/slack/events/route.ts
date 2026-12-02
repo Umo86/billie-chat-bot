@@ -39,7 +39,7 @@ export async function POST(request: Request) {
     secret,
   );
   // Slack checks the address once, while the app is being made: before its
-  // signing secret can be in Vercel. Answering that check changes nothing.
+  // signing secret can be added to the Worker. Answering that check changes nothing.
   if (payload.type === "url_verification" && typeof payload.challenge === "string") {
     if (secret && !signed) return new Response("Bad signature", { status: 401 });
     return Response.json({ challenge: payload.challenge.slice(0, 200) });

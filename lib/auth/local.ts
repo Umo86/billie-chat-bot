@@ -6,7 +6,7 @@ import type { AuthProvider, AuthResult, AuthUser } from "./provider";
 
 /**
  * In-memory stand-in for Neon Auth, for automated tests and offline work
- * only (BILLIE_LOCAL_AUTH=1, never on Vercel: see authMode). It behaves like
+ * only (BILLIE_LOCAL_AUTH=1, never when deployed: see authMode). It behaves like
  * Neon Auth where Billie can tell: same error cases, a session cookie, and
  * sessions with a start time. Everything is forgotten when the server stops.
  */

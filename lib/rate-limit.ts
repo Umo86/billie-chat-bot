@@ -3,6 +3,7 @@ import { createHmac } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { db, query } from "@/lib/db/client";
 import { derivedSecret } from "@/lib/auth/config";
+import { isDeployed, isProduction } from "@/lib/env";
 
 /**
  * One rate limiter, in the database (rate_limits): fixed windows counted by
@@ -80,9 +81,14 @@ export async function consume(
   return { allowed, retryAfter };
 }
 
+/** RATE_LIMIT=off turns the limits off for local tests; production ignores it. */
+export function limitsOff(env: Record<string, string | undefined> = process.env): boolean {
+  return env.RATE_LIMIT === "off" && !isProduction(env);
+}
+
 /** Never blocks when the limiter itself is down: a database blip shouldn't stop chats. */
 export async function allow(raw: string, rule: Rule): Promise<boolean> {
-  if (process.env.RATE_LIMIT === "off" && process.env.VERCEL_ENV !== "production") return true;
+  if (limitsOff()) return true;
   try {
     return (await consume(raw, rule)).allowed;
   } catch (err) {
@@ -121,8 +127,16 @@ export function clientKey(ip: string): string {
     .join(":")}::/64`;
 }
 
-/** The caller's IP on Vercel (x-real-ip), else the first x-forwarded-for, else "unknown". */
-export function ipFrom(headers: Headers): string {
+/**
+ * The caller's IP. On Cloudflare only cf-connecting-ip counts: Cloudflare
+ * sets it, while x-real-ip and x-forwarded-for arrive as the caller sent
+ * them, so trusting those would let anyone pick their own rate-limit bucket.
+ * Off Cloudflare (next start, tests) the usual proxy headers are read.
+ */
+export function ipFrom(headers: Headers, deployed: boolean = isDeployed()): string {
+  const cf = headers.get("cf-connecting-ip")?.trim();
+  if (cf) return cf;
+  if (deployed) return "unknown";
   return (
     headers.get("x-real-ip")?.trim() ||
     headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||

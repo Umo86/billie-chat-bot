@@ -26,9 +26,9 @@ describe("auth mode", () => {
       }),
     ).toBe("neon");
   });
-  it("allows the local stand-in only off Vercel and only when asked", () => {
+  it("allows the local stand-in only when not deployed, and only when asked", () => {
     expect(authMode({ BILLIE_LOCAL_AUTH: "1" })).toBe("local");
-    expect(authMode({ BILLIE_LOCAL_AUTH: "1", VERCEL: "1" })).toBe("none");
+    expect(authMode({ BILLIE_LOCAL_AUTH: "1", BILLIE_ENV: "production" })).toBe("none");
     expect(authMode({})).toBe("none");
   });
   it("accepts only https auth addresses and trims the trailing slash", () => {
@@ -42,34 +42,38 @@ describe("auth mode", () => {
 
 describe("secrets", () => {
   it("derives distinct secrets per purpose from CRON_SECRET", () => {
-    const env = { CRON_SECRET: "s3cret-value", VERCEL: "1" };
+    const env = { CRON_SECRET: "s3cret-value", BILLIE_ENV: "production" };
     const a = derivedSecret("neon-auth-cookie", env);
     const b = derivedSecret("rate-limit", env);
     expect(a).toMatch(/^[0-9a-f]{64}$/);
     expect(a).not.toBe(b);
   });
-  it("has no secret on Vercel without CRON_SECRET", () => {
-    expect(derivedSecret("x", { VERCEL: "1" })).toBeNull();
-    expect(neonCookieSecret({ VERCEL: "1" })).toBeNull();
+  it("has no secret on a deployment without CRON_SECRET", () => {
+    expect(derivedSecret("x", { BILLIE_ENV: "production" })).toBeNull();
+    expect(neonCookieSecret({ BILLIE_ENV: "production" })).toBeNull();
   });
   it("prefers an explicit cookie secret, but only a long one", () => {
     const long = "x".repeat(40);
-    expect(neonCookieSecret({ NEON_AUTH_COOKIE_SECRET: long, VERCEL: "1" })).toBe(long);
-    expect(neonCookieSecret({ NEON_AUTH_COOKIE_SECRET: "short", VERCEL: "1" })).toBeNull();
+    expect(neonCookieSecret({ NEON_AUTH_COOKIE_SECRET: long, BILLIE_ENV: "production" })).toBe(
+      long,
+    );
+    expect(
+      neonCookieSecret({ NEON_AUTH_COOKIE_SECRET: "short", BILLIE_ENV: "production" }),
+    ).toBeNull();
   });
 });
 
 describe("first-run set-up code", () => {
   it("is the CRON_SECRET, compared exactly", () => {
-    const env = { CRON_SECRET: "the-deployers-secret-value", VERCEL: "1" };
+    const env = { CRON_SECRET: "the-deployers-secret-value", BILLIE_ENV: "production" };
     expect(setupCodeRequired(env)).toBe(true);
     expect(setupCodeValid("the-deployers-secret-value", env)).toBe(true);
     expect(setupCodeValid(" the-deployers-secret-value ", env)).toBe(true);
     expect(setupCodeValid("the-deployers-secret-valu", env)).toBe(false);
     expect(setupCodeValid("", env)).toBe(false);
   });
-  it("can't be skipped on Vercel, and isn't asked locally without a secret", () => {
-    expect(setupCodeValid("anything", { VERCEL: "1" })).toBe(false);
+  it("can't be skipped on a deployment, and isn't asked locally without a secret", () => {
+    expect(setupCodeValid("anything", { BILLIE_ENV: "production" })).toBe(false);
     expect(setupCodeRequired({})).toBe(false);
     expect(setupCodeValid("", {})).toBe(true);
   });
@@ -78,7 +82,7 @@ describe("first-run set-up code", () => {
 describe("sign-in configuration problems", () => {
   const base = "https://ep-x.neonauth.eu-west-2.aws.neon.tech/neondb/auth";
   it("names what's missing", () => {
-    expect(authProblem({ VERCEL: "1" })).toMatch(/NEON_AUTH_BASE_URL/);
+    expect(authProblem({ BILLIE_ENV: "production" })).toMatch(/NEON_AUTH_BASE_URL/);
     expect(authProblem({ NEON_AUTH_BASE_URL: base })).toMatch(/NEON_AUTH_COOKIE_SECRET/);
     expect(
       authProblem({ NEON_AUTH_BASE_URL: base, NEON_AUTH_COOKIE_SECRET: "x".repeat(32) }),
@@ -92,10 +96,10 @@ describe("sign-in configuration problems", () => {
 
 describe("first admin and passwords", () => {
   it("locks the first account to FIRST_ADMIN_EMAIL when set", () => {
-    const env = { FIRST_ADMIN_EMAIL: "Umit@Media10.com", VERCEL: "1" };
+    const env = { FIRST_ADMIN_EMAIL: "Umit@Media10.com", BILLIE_ENV: "production" };
     expect(firstAdminAllowed(" umit@media10.com ", env)).toBe(true);
     expect(firstAdminAllowed("someone@else.com", env)).toBe(false);
-    expect(firstAdminAllowed("anyone@x.com", { VERCEL: "1" })).toBe(false);
+    expect(firstAdminAllowed("anyone@x.com", { BILLIE_ENV: "production" })).toBe(false);
     expect(firstAdminAllowed("anyone@x.com", {})).toBe(true);
   });
   it("asks for a reasonable password", () => {

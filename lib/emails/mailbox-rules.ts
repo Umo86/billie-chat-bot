@@ -138,7 +138,7 @@ export function draftProblem(err: unknown): string {
 /** What went wrong with a mailbox, in words for the screen. */
 export function mailboxProblem(err: unknown): string {
   if (err instanceof MicrosoftSignInError)
-    return "Billie couldn't sign in to Microsoft 365. Check MS_TENANT_ID, MS_CLIENT_ID and MS_CLIENT_SECRET in Vercel. The client secret may have expired.";
+    return "Billie couldn't sign in to Microsoft 365. Check the MS_TENANT_ID, MS_CLIENT_ID and MS_CLIENT_SECRET Worker secrets. The client secret may have expired.";
   if (err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError"))
     return "Microsoft 365 didn't answer in time. Billie tries again in a few minutes.";
   if (!(err instanceof GraphError))

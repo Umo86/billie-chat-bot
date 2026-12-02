@@ -209,9 +209,9 @@ export function SlackSetup({
             Choose <strong>Install to Workspace</strong>, and allow it.
           </li>
           <li>
-            In Vercel → Settings → Environment Variables, add <code>SLACK_BOT_TOKEN</code> (OAuth
-            &amp; Permissions → Bot User OAuth Token, starting <code>xoxb-</code>) and{" "}
-            <code>SLACK_SIGNING_SECRET</code> (Basic Information → Signing Secret). Then redeploy.
+            Add two secrets on the billie Worker: <code>SLACK_BOT_TOKEN</code> (OAuth &amp;
+            Permissions → Bot User OAuth Token, starting <code>xoxb-</code>) and{" "}
+            <code>SLACK_SIGNING_SECRET</code> (Basic Information → Signing Secret).
           </li>
           <li>
             In each event&apos;s Slack channel, type <code>/invite @billie</code>. Then choose the

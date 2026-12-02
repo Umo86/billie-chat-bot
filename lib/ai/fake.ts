@@ -3,7 +3,7 @@
  * without an API key. It follows the same contract — answer only from the
  * passages, hand over for always-human topics and requests for a person,
  * decline off-topic questions — with simple keyword matching. Never used on
- * Vercel production (lib/config.ts).
+ * production (lib/config.ts, lib/env.ts).
  */
 import type {
   AnswerJson,

@@ -283,7 +283,8 @@ export default async function SettingsPage({
                   <p className="text-sm text-muted-foreground">{r.detail}</p>
                   {!r.ok && r.vars ? (
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      Set in Vercel → Settings → Environment Variables: <code>{r.vars}</code>
+                      Add as secrets on the billie Worker (docs/cloudflare.md):{" "}
+                      <code>{r.vars}</code>
                     </p>
                   ) : null}
                 </div>
@@ -359,9 +360,9 @@ export default async function SettingsPage({
               </li>
               <li>
                 In the new app, go to Certificates &amp; secrets → New client secret, and copy its
-                value. Put the Directory (tenant) ID, the Application (client) ID and the secret in
-                Vercel as <code>MS_TENANT_ID</code>, <code>MS_CLIENT_ID</code> and{" "}
-                <code>MS_CLIENT_SECRET</code>, then redeploy. Note when the secret expires.
+                value. Add the Directory (tenant) ID, the Application (client) ID and the secret as
+                secrets on the billie Worker: <code>MS_TENANT_ID</code>, <code>MS_CLIENT_ID</code>{" "}
+                and <code>MS_CLIENT_SECRET</code>. Note when the secret expires.
               </li>
               <li>
                 Don&apos;t add Mail.ReadWrite under API permissions: that would open every mailbox

@@ -142,7 +142,7 @@ export function SetUpForm({
           <Field
             id="code"
             label="Set-up code"
-            hint="The CRON_SECRET value added in Vercel. It proves you're the person who deployed Billie."
+            hint="The CRON_SECRET secret set on the Cloudflare Worker. It proves you're the person who deployed Billie."
           >
             <Input id="code" name="code" type="password" autoComplete="off" required />
           </Field>

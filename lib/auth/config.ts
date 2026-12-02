@@ -7,6 +7,7 @@
  * they may do in Billie (role, suspended or not) is ours, in the users table.
  */
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { isDeployed } from "@/lib/env";
 
 type Env = Record<string, string | undefined>;
 
@@ -25,12 +26,12 @@ export type AuthMode = "neon" | "local" | "none";
 /**
  * "neon" whenever NEON_AUTH_BASE_URL is set (always, on a deployment).
  * "local" is an in-memory stand-in for automated tests and offline work
- * (BILLIE_LOCAL_AUTH=1), refused on Vercel so it can never run in
- * production. Otherwise sign-in isn't set up.
+ * (BILLIE_LOCAL_AUTH=1), refused on any deployment (lib/env.ts) so it can
+ * never run in production. Otherwise sign-in isn't set up.
  */
 export function authMode(env: Env = process.env): AuthMode {
   if (env.NEON_AUTH_BASE_URL?.trim()) return "neon";
-  if (env.BILLIE_LOCAL_AUTH === "1" && !env.VERCEL) return "local";
+  if (env.BILLIE_LOCAL_AUTH === "1" && !isDeployed(env)) return "local";
   return "none";
 }
 
@@ -49,12 +50,12 @@ export function neonAuthBaseUrl(env: Env = process.env): string | null {
 /**
  * A key for one low-stakes purpose (hashing rate-limit buckets, marking
  * checked chat-frame requests), derived from CRON_SECRET. A fixed value is
- * used only off Vercel. Never used for sessions: see neonCookieSecret.
+ * used only when Billie isn't deployed. Never used for sessions: see neonCookieSecret.
  */
 export function derivedSecret(purpose: string, env: Env = process.env): string | null {
   const cron = env.CRON_SECRET?.trim();
   if (cron) return createHmac("sha256", cron).update(`billie:${purpose}:v1`).digest("hex");
-  if (!env.VERCEL) return `billie-local-${purpose}-secret-not-for-production`;
+  if (!isDeployed(env)) return `billie-local-${purpose}-secret-not-for-production`;
   return null;
 }
 
@@ -72,10 +73,10 @@ export function authProblem(env: Env = process.env): string | null {
   const mode = authMode(env);
   if (mode === "local") return null;
   if (mode === "none")
-    return "Sign-in isn't set up yet: add NEON_AUTH_BASE_URL in Vercel, then redeploy.";
+    return "Sign-in isn't set up yet. Add NEON_AUTH_BASE_URL with wrangler secret put, then deploy again.";
   if (!neonAuthBaseUrl(env)) return "NEON_AUTH_BASE_URL must be the https Auth URL from Neon.";
   if (!neonCookieSecret(env))
-    return "Add NEON_AUTH_COOKIE_SECRET in Vercel (32 or more random characters), then redeploy.";
+    return "Add the NEON_AUTH_COOKIE_SECRET secret (32 or more random characters) with wrangler secret put, then deploy again.";
   return null;
 }
 
@@ -85,7 +86,7 @@ export function authProblem(env: Env = process.env): string | null {
  * admin account on a fresh site. Locally, without CRON_SECRET, it isn't asked.
  */
 export function setupCodeRequired(env: Env = process.env): boolean {
-  return Boolean(env.CRON_SECRET?.trim()) || Boolean(env.VERCEL);
+  return Boolean(env.CRON_SECRET?.trim()) || isDeployed(env);
 }
 
 export function setupCodeValid(code: string, env: Env = process.env): boolean {
@@ -105,7 +106,7 @@ export function setupCodeValid(code: string, env: Env = process.env): boolean {
 export function firstAdminAllowed(email: string, env: Env = process.env): boolean {
   const required = env.FIRST_ADMIN_EMAIL?.trim().toLowerCase();
   if (required) return email.trim().toLowerCase() === required;
-  return !env.VERCEL;
+  return !isDeployed(env);
 }
 
 export function passwordProblem(password: string): string | null {

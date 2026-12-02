@@ -106,7 +106,9 @@ export async function setUpFirstAdmin(
   const password = String(form.get("password") ?? "");
   const no = (message: string) => failWith(message, { name, email });
   if (!setupCodeValid(String(form.get("code") ?? "")))
-    return no("That set-up code isn't right. It's the CRON_SECRET value added in Vercel.");
+    return no(
+      "That set-up code isn't right. It's the CRON_SECRET secret set on the Cloudflare Worker.",
+    );
   try {
     checkFirstAdmin({ name, email });
   } catch (err) {

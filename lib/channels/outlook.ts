@@ -398,7 +398,7 @@ export async function tagMessage(
  */
 export async function checkMailbox(mailbox: string): Promise<string | null> {
   if (!microsoftConfigured())
-    return "Microsoft 365 isn't connected yet. An admin adds MS_TENANT_ID, MS_CLIENT_ID and MS_CLIENT_SECRET in Vercel.";
+    return "Microsoft 365 isn't connected yet. An admin adds MS_TENANT_ID, MS_CLIENT_ID and MS_CLIENT_SECRET as Worker secrets.";
   try {
     await graph(`${user(mailbox)}/mailFolders/inbox?$select=id`);
   } catch (err) {
