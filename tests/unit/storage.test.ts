@@ -12,7 +12,7 @@ import {
   startMultipart,
   storageBackend,
 } from "@/lib/storage";
-import { readTicket, signTicket, TICKET_MS, type UploadTicket } from "@/lib/uploads";
+import { readExactly, readTicket, signTicket, TICKET_MS, type UploadTicket } from "@/lib/uploads";
 import { fakeBucket, inWorker } from "../helpers/cloudflare";
 
 const saved = process.env.BILLIE_ENV;
@@ -103,6 +103,8 @@ describe("upload tickets", () => {
     kbId: "kb1",
     actorId: "user-1",
     size: 123,
+    name: "manual.pdf",
+    type: "application/pdf",
     expires: Date.now() + TICKET_MS,
   };
 
@@ -124,8 +126,52 @@ describe("upload tickets", () => {
   it("can't be made on a deployment without CRON_SECRET", () => {
     expect(signTicket(t, { BILLIE_ENV: "production" })).toBeNull();
   });
+  it("carries the name and type it was made for, and refuses one without", () => {
+    const ticket = signTicket(t, env)!;
+    expect(readTicket(ticket, "user-1", Date.now(), env)).toMatchObject({
+      name: "manual.pdf",
+      type: "application/pdf",
+    });
+    const noName: Partial<UploadTicket> = { ...t };
+    delete noName.name;
+    expect(
+      readTicket(signTicket(noName as UploadTicket, env)!, "user-1", Date.now(), env),
+    ).toBeNull();
+  });
   it("only points into the sources folder", () => {
     const ticket = signTicket({ ...t, key: "elsewhere/x" }, env)!;
     expect(readTicket(ticket, "user-1", Date.now(), env)).toBeNull();
+  });
+});
+
+describe("reading a part's body", () => {
+  const bodyOf = (chunks: number[], pulled: { n: number }) => {
+    let i = 0;
+    return new Request("https://billie.test/x", {
+      method: "PUT",
+      body: new ReadableStream<Uint8Array>({
+        pull(c) {
+          if (i >= chunks.length) return c.close();
+          pulled.n += chunks[i];
+          c.enqueue(new Uint8Array(chunks[i++]).fill(7));
+        },
+      }),
+      duplex: "half",
+    } as RequestInit);
+  };
+
+  it("accepts exactly the size, however it arrives in pieces", async () => {
+    const out = await readExactly(bodyOf([4, 4, 2], { n: 0 }), 10);
+    expect((out as ArrayBuffer).byteLength).toBe(10);
+    expect(new Uint8Array(out as ArrayBuffer).every((b) => b === 7)).toBe(true);
+  });
+  it("stops reading as soon as there is more than the size", async () => {
+    const pulled = { n: 0 };
+    expect(await readExactly(bodyOf(Array(1000).fill(100), pulled), 250)).toBe("too-big");
+    expect(pulled.n).toBeLessThan(1000);
+  });
+  it("says so when the body ends early or is missing", async () => {
+    expect(await readExactly(bodyOf([4], { n: 0 }), 10)).toBe("short");
+    expect(await readExactly(new Request("https://billie.test/x"), 10)).toBe("short");
   });
 });
