@@ -2,6 +2,61 @@
 
 Short records of the choices that shape Billie, newest first.
 
+## Hosting: Cloudflare Workers, moved from Vercel
+
+Billie moved from Vercel to one Cloudflare Worker (`billie`, Workers Paid),
+with the same Neon database. The pieces, and why:
+
+- **OpenNext for Cloudflare** (`@opennextjs/cloudflare` 1.20.19, which
+  supports Next.js 16.4.5 and later) builds the app into a Worker. Server
+  actions, route handlers and `after()` work as on Vercel. Cloudflare now
+  suggests vinext for new apps, but it reimplements Next.js on Vite; OpenNext
+  runs the real Next.js build, so nothing in the app had to change shape.
+  `proxy.ts` runs as Node.js middleware, which OpenNext supports on
+  Cloudflare as experimental: it worked in local workerd tests, and if an
+  update breaks it, the fallback is moving the chat frame's CSP into the
+  embed page and the session refresh into the staff layout.
+- **`worker.ts`** wraps OpenNext's worker and adds `scheduled` (Cron
+  Triggers) and `queue` handlers. Both hand a `Request` straight to the
+  Next.js handler in the same Worker, for the `/api/cron/*` routes, with
+  `CRON_SECRET` as before: a function call, not an HTTP request, so the
+  same code, bindings and error handling run, with no second bundle of the
+  app (the Worker is already about 7.8 MB of the 10 MB allowed).
+- **Jobs stay in Postgres.** The queue `billie-jobs` only carries "there's
+  work", sent after the response (so the transaction that queued the job has
+  committed). Its consumer has 15 minutes where `ctx.waitUntil` has 30
+  seconds, so long jobs run there. A message lost or refused costs nothing:
+  the sweep still finds the job.
+- **Hyperdrive** for the database (above), **R2** for files: bucket
+  `billie-files` in the EU jurisdiction, private, read only by the server.
+  Files uploaded to Vercel Blob keep their `blob:` keys and are read from R2
+  under the same name once copied (`scripts/copy-blob-to-r2.ts`).
+- **Big uploads go in parts through Billie, not presigned URLs.** A Worker
+  reads a request into memory whole (OpenNext buffers the body) and has
+  128 MB, so a 50 MB file in one request could fail. The browser sends 8 MiB
+  parts to `/api/files/upload` (R2 multipart), each checked against the
+  signed-in person and an HMAC-signed ticket from `startUploadAction` (bound
+  to the person, the knowledge base, the file and its size, for an hour);
+  `registerUploadAction` joins and records the file, through `runAction`.
+  Presigned URLs would have needed R2 API keys as extra secrets and a CORS
+  rule on the bucket, and the permission check would only happen at the end.
+- **Production checks** (`lib/env.ts`): `BILLIE_ENV=production` in
+  `wrangler.jsonc`, and being on the Workers runtime counts as production by
+  itself, so a missing or mistyped value fails closed. The rules themselves
+  are unchanged: no fake Claude, no local sign-in, no rate-limit switch, no
+  fixed fallback secrets. Rate limits read `cf-connecting-ip`, the one
+  address header Cloudflare sets itself (it passes `x-real-ip` and
+  `x-forwarded-for` through from the caller).
+- **Migrations run before the deploy** (`pnpm run deploy`, and the Deploy
+  workflow after CI on `main`), with `DIRECT_DATABASE_URL`, and a deploy
+  fails rather than going out unmigrated. OpenNext builds local `.env` files
+  into the Worker, so a deploy refuses to run while one is in the folder.
+- **Placement and limits:** smart placement (the Worker runs near Neon in
+  London when a request makes several queries; for UK visitors that's
+  London either way), 5 minutes of CPU for reading big files, the database
+  pool at 4 connections under a Worker's 6, and the job runner 3 jobs at a
+  time so a job in a transaction always leaves a connection free.
+
 ## Security review fixes (before the first deploy)
 
 An independent review found these; all are fixed and tested.
@@ -38,7 +93,7 @@ password handling in our code. Billie's `users` table keeps what someone may
 do (admin, editor, agent; active or suspended), linked by `auth_user_id`.
 
 - An account is linked only by the first-run set-up (restricted to
-  `FIRST_ADMIN_EMAIL` on Vercel) or by a one-time invitation link (token
+  `FIRST_ADMIN_EMAIL` when deployed) or by a one-time invitation link (token
   stored as SHA-256). Signing up with Neon Auth directly gets nobody in.
 - Sessions that started before an account was linked (`linked_at`, with a
   60-second clock allowance) are refused, so a sign-in made in advance by
@@ -50,33 +105,41 @@ do (admin, editor, agent; active or suspended), linked by `auth_user_id`.
   verified) keeps sign-ups invite-only at the source. It's optional: the
   team list already protects the app.
 - Tests and offline work use an in-memory stand-in with the same behaviour
-  (`BILLIE_LOCAL_AUTH=1`), refused on Vercel.
+  (`BILLIE_LOCAL_AUTH=1`), refused on any deployment (`lib/env.ts`).
 - Earlier, sign-in was self-hosted Better Auth; migration 0005 drops its
   tables (they never held data in production).
 
-## Database driver: `pg` pool with `attachDatabasePool`
+## Database driver: `pg` through Hyperdrive, a pool per request
 
-Neon's guidance for Vercel Fluid compute: node-postgres over TCP with a
-small pool, registered so idle connections close before an instance
-sleeps. Transactions and row locks (`FOR UPDATE`) work normally.
+node-postgres and Drizzle, unchanged. On the Worker the connection string is
+Hyperdrive's (`env.HYPERDRIVE`), and each request gets its own small pool
+(at most 4), kept for that request only: Workers can't reuse a socket
+another request opened, and Hyperdrive keeps the real connections to Neon
+warm, so opening one per request is cheap (Cloudflare's guidance). Off the
+Worker (`next dev`, tests, scripts) it's one pool from `DATABASE_URL`.
+Transactions and row locks (`FOR UPDATE`) work normally; Hyperdrive's query
+caching is off, so no read is ever stale. (On Vercel this was one pool per
+instance, registered with `attachDatabasePool`.)
 
 ## Background work: a Postgres job queue
 
 Reading files, drafting emails, alerts and WhatsApp replies run as jobs
 (`FOR UPDATE SKIP LOCKED`, leases, retries with backoff, de-duplication).
-Each request that queues work starts it straight after the response
-(`after()`); Vercel Cron (Pro) sweeps every 15 minutes as a safety net and
-checks the event mailboxes. Not every minute: a sweep that often keeps the
+Each request that queues work starts it straight after the response: on
+the Worker by a message on the `billie-jobs` queue, which the same Worker
+consumes (see "Hosting" above); elsewhere with `after()`. A Cron Trigger
+sweeps every 15 minutes as a safety net and checks the event mailboxes. Not every minute: a sweep that often keeps the
 Neon compute awake around the clock and used up the free plan's monthly
 hours in November 2026. A live chat's five-minute wait is checked by the
 widget's own poll instead. No extra service to run or pay for.
 
-A job whose worker is stopped mid-way (a function's time limit) is taken
-again when its lease runs out, but only while it has tries left; on its
-last try it's failed instead, so it can't run for ever. Long jobs (the
-knowledge check, one Claude call of up to a few minutes) only run where the
-function has five minutes: the sweep, and the page that queued them. Never
-straight after a chat message, whose function stops at 60 seconds.
+A job whose worker is stopped mid-way (a time limit) is taken again when
+its lease runs out, but only while it has tries left; on its last try it's
+failed instead, so it can't run for ever. Long jobs (the knowledge check,
+one Claude call of up to a few minutes) only run where there's time: the
+Worker's queue and cron handlers (15 minutes each), or after a page that
+queued them off the Worker. Never in the 30 seconds a Worker has after a
+response.
 
 ## Event mailboxes: one per bot, drafts in Outlook, a post in Teams
 

@@ -75,8 +75,9 @@ Billie. Email replies to check and requests only go to a bot's own channel.
    Subscriptions, or App Manifest), press **Verify** or **Retry**. Billie
    answers it straight away, even before step 4.
 3. Choose **Install to Workspace**, and allow it.
-4. In Vercel → billie → Settings → Environment Variables, add these two for
-   Production, then redeploy:
+4. Add these two as secrets on the billie Worker
+   (`pnpm exec wrangler secret put NAME`, docs/cloudflare.md). They work
+   as soon as they're added:
    - `SLACK_BOT_TOKEN`: OAuth & Permissions → **Bot User OAuth Token**
      (starts `xoxb-`).
    - `SLACK_SIGNING_SECRET`: Basic Information → **Signing Secret**.
@@ -116,13 +117,13 @@ oauth_config:
       - reactions:write
 settings:
   event_subscriptions:
-    request_url: https://billie-teal.vercel.app/api/webhooks/slack/events
+    request_url: https://billie.billiechatbot.workers.dev/api/webhooks/slack/events
     bot_events:
       - message.channels
       - message.groups
   interactivity:
     is_enabled: true
-    request_url: https://billie-teal.vercel.app/api/webhooks/slack/interactions
+    request_url: https://billie.billiechatbot.workers.dev/api/webhooks/slack/interactions
   org_deploy_enabled: false
   socket_mode_enabled: false
   token_rotation_enabled: false

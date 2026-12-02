@@ -23,7 +23,7 @@ With BluePrint connected to an exhibitor bot:
   things done elsewhere (badges in Visit Connect, say). It goes once
   everything is done.
 
-The examples use Billie's live address, `https://billie-teal.vercel.app`.
+The examples use Billie's live address, `https://billie.billiechatbot.workers.dev`.
 
 ## 1. In Billie (an admin)
 
@@ -62,7 +62,7 @@ tag with a sign-in made for them:
 
 ```html
 <script
-  src="https://billie-teal.vercel.app/widget.js"
+  src="https://billie.billiechatbot.workers.dev/widget.js"
   data-bot="BOT-NAME"
   data-exhibitor-token="SIGN-IN"
   async
@@ -75,7 +75,7 @@ live step). Make a new sign-in each time the page is shown.
 A link works too. This opens the chat page signed in:
 
 ```
-https://billie-teal.vercel.app/c/BOT-NAME#exhibitor-token=SIGN-IN
+https://billie.billiechatbot.workers.dev/c/BOT-NAME#exhibitor-token=SIGN-IN
 ```
 
 The sign-in always goes after the `#`. Browsers never send that part to a
@@ -142,7 +142,7 @@ What Billie does with it:
 Send the whole list whenever it changes, and once a night:
 
 ```
-POST https://billie-teal.vercel.app/api/public/blueprint/exhibitors
+POST https://billie.billiechatbot.workers.dev/api/public/blueprint/exhibitors
 Authorization: Bearer <the show's key>
 Content-Type: application/json
 ```
@@ -226,10 +226,10 @@ it), or `null` with no list yet.
 ### Try it
 
 ```sh
-curl -s https://billie-teal.vercel.app/api/public/blueprint/exhibitors \
+curl -s https://billie.billiechatbot.workers.dev/api/public/blueprint/exhibitors \
   -H "Authorization: Bearer $BILLIE_KEY"
 
-curl -s https://billie-teal.vercel.app/api/public/blueprint/exhibitors \
+curl -s https://billie.billiechatbot.workers.dev/api/public/blueprint/exhibitors \
   -H "Authorization: Bearer $BILLIE_KEY" \
   -H "Content-Type: application/json" \
   -d '{"exhibitors":[{"id":"test-1","company":"Test Ltd","stand":"Z1","emails":["you@media10.com"]}]}'
@@ -262,7 +262,7 @@ declined), or once its deadline's column says so.
 ### Collecting them (BluePrint)
 
 ```
-GET https://billie-teal.vercel.app/api/public/blueprint/tasks?after=1041
+GET https://billie.billiechatbot.workers.dev/api/public/blueprint/tasks?after=1041
 Authorization: Bearer <the show's key>
 ```
 
@@ -313,7 +313,7 @@ nothing to order. Prices are in pounds, as set in Billie.
 ### Saying how it's going (BluePrint)
 
 ```
-POST https://billie-teal.vercel.app/api/public/blueprint/tasks
+POST https://billie.billiechatbot.workers.dev/api/public/blueprint/tasks
 Authorization: Bearer <the show's key>
 Content-Type: application/json
 
@@ -326,7 +326,7 @@ the team changes it, and it's on the Requests page in Billie. `ref` can be
 `1042` or `"R-1042"`. A key only ever sees and changes its own bot's tasks.
 
 ```sh
-curl -s "https://billie-teal.vercel.app/api/public/blueprint/tasks?after=0" \
+curl -s "https://billie.billiechatbot.workers.dev/api/public/blueprint/tasks?after=0" \
   -H "Authorization: Bearer $BILLIE_KEY"
 ```
 

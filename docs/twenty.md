@@ -32,8 +32,8 @@ and the team is told about it the usual way.
    Copy it straight away: Twenty shows it once. If you give the key a role
    (Settings → Members → Roles), it needs to create and read people,
    companies, opportunities and notes.
-2. **Add it in Vercel** (Project → Settings → Environment Variables,
-   Production, marked Sensitive):
+2. **Add them as secrets on the billie Worker**
+   (`pnpm exec wrangler secret put NAME`, docs/cloudflare.md):
    - `TWENTY_API_KEY`: the key.
    - `TWENTY_API_URL`: only if Twenty runs on your own server, e.g.
      `https://crm.media10.com`. Leave it out for Twenty's cloud.
@@ -41,7 +41,7 @@ and the team is told about it the usual way.
      `https://media10.twenty.com`, for the _Open in Twenty_ links.
    - `TWENTY_LEAD_STAGE`: optional, the stage new opportunities start at, as
      Twenty names it (e.g. `NEW`). Leave it out for Twenty's default.
-3. **Redeploy** so the new values are used.
+3. Nothing to redeploy: secrets are used as soon as they're added.
 4. **Check it:** Settings → Connections → Twenty CRM → _Test the
    connection_.
 5. **Add the form to the visitor bot:** the bot's Rules step → Requests →

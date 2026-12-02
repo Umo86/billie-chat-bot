@@ -190,19 +190,19 @@ Chatbots, live handover and an email assistant for Media10 shows.
 | Part            | Choice                                                                        |
 | --------------- | ----------------------------------------------------------------------------- |
 | App             | Next.js 16 (App Router, server actions), React 19, TypeScript, Tailwind 4     |
-| Database        | Neon Postgres + pgvector, Drizzle ORM, `pg` pool (Neon's guidance for Vercel) |
+| Database        | Neon Postgres + pgvector, Drizzle ORM, `pg` through Cloudflare Hyperdrive     |
 | Sign-in         | Neon Auth (managed Better Auth); roles and suspensions in Billie              |
 | AI              | Claude (Anthropic API), structured outputs, prompt caching, fallback model    |
 | Search          | Hybrid: Postgres full-text + Voyage embeddings (HNSW), fused with RRF         |
-| Background work | A job queue in Postgres, run straight after each request and by Vercel Cron   |
-| Files           | Vercel Blob (private)                                                         |
+| Background work | A job queue in Postgres, kicked through Cloudflare Queues, Cron Triggers      |
+| Files           | Cloudflare R2 (private, EU jurisdiction)                                      |
 | Channels        | WhatsApp Cloud API, Microsoft Graph (Outlook), Slack, Teams Workflows, Resend |
-| Hosting         | Vercel, London region (`lhr1`)                                                |
+| Hosting         | Cloudflare Workers via OpenNext (`wrangler.jsonc`, `worker.ts`)               |
 
 ## Run it on your computer
 
-Needs Node 24 (Vercel runs 24.x, pinned in `package.json`; 22 also works on
-your computer), pnpm 10 and Postgres 16+ with the `vector` extension.
+Needs Node 24 (pinned in `package.json`; 22 also works), pnpm 10 and
+Postgres 16+ with the `vector` extension.
 
 ```bash
 pnpm install
@@ -213,7 +213,7 @@ pnpm dev                  # http://localhost:3000
 
 Without API keys, set `AI_PROVIDER=fake`, `EMBEDDINGS_PROVIDER=fake` and
 `BILLIE_LOCAL_AUTH=1` to use the built-in stand-ins (they're refused on
-Vercel). For real sign-in locally, point `NEON_AUTH_BASE_URL` at a Neon
+any deployment, `lib/env.ts`). For real sign-in locally, point `NEON_AUTH_BASE_URL` at a Neon
 branch's Auth URL.
 
 ## Tests
@@ -226,36 +226,43 @@ pnpm build && pnpm test:e2e   # browser tests against the production build (E2E_
 
 GitHub Actions runs all of these on every push (`.github/workflows/ci.yml`).
 
-## Deploy (Vercel + Neon)
+## Deploy (Cloudflare Workers + Neon)
 
-1. Import the GitHub repo into Vercel. Region and cron jobs come from `vercel.json`.
-2. Connect Neon to the Vercel project (Vercel → Integrations → Neon) so
-   `DATABASE_URL` and the unpooled URL are set. Migrations run on every
-   deploy (`vercel-build`).
-3. Add environment variables (Settings → Environment Variables):
-   - `NEON_AUTH_BASE_URL`: Neon Console → Auth → Configuration.
-   - `NEON_AUTH_COOKIE_SECRET`: 32+ random characters; signs session cookies.
-   - `CRON_SECRET`: another long random value (`openssl rand -base64 32`).
-   - `FIRST_ADMIN_EMAIL`: who may create the first admin account.
-   - `ANTHROPIC_API_KEY`, and optionally `VOYAGE_API_KEY`.
-   - Add **Vercel Blob** storage to the project for file uploads.
-   - Optional: Resend, Microsoft 365 (event mailboxes), WhatsApp and Teams;
-     see `.env.example`. Settings → Connections has the IT steps for
-     Microsoft 365: one app registration, limited to the event mailboxes
-     with RBAC for Applications.
+Billie is one Cloudflare Worker, `billie`, at
+https://billie.billiechatbot.workers.dev. `docs/cloudflare.md` has every
+step for going live, including the secrets to add and moving from Vercel.
+In short:
+
+1. `wrangler.jsonc` names the Cloudflare resources (already made): Hyperdrive
+   to Neon for the database, the R2 bucket `billie-files` (EU) for files,
+   the queue `billie-jobs` and the two Cron Triggers. `worker.ts` adds the
+   cron and queue handlers to OpenNext's Worker.
+2. Deploy with `DIRECT_DATABASE_URL=… pnpm run deploy` from a folder with no
+   `.env` files (OpenNext would build them in), or let GitHub Actions do it
+   after CI passes on `main` (`.github/workflows/deploy.yml`). Migrations
+   run first, then the OpenNext build and the deploy.
+3. Add the secrets with `pnpm exec wrangler secret put NAME`: at least
+   `CRON_SECRET`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET`,
+   `FIRST_ADMIN_EMAIL` and `ANTHROPIC_API_KEY`; the optional ones (Voyage,
+   Resend, Microsoft 365, WhatsApp, Teams, Slack, Twenty) are listed in
+   `.env.example` and `docs/cloudflare.md`. Settings → Connections has the
+   IT steps for Microsoft 365: one app registration, limited to the event
+   mailboxes with RBAC for Applications.
 4. In Neon Auth, add the site's address as a trusted domain (Auth →
    Configuration → Domains). Optionally add the sign-up check webhook
    (`/api/webhooks/neon-auth`, event `user.before_create`) so only invited
    people can create a sign-in at all.
-5. Scheduled work runs on Vercel Cron (`vercel.json`, Vercel Pro): every
-   15 minutes it checks the event mailboxes and retries failed jobs (not
-   every minute, so the Neon database can sleep when nobody is using Billie); once a day
-   it runs retention, re-reads web pages and sends Monday's summary. Most
-   work doesn't wait for either: it starts straight after the request that
-   asked for it.
+5. Scheduled work runs on Cron Triggers: every 15 minutes it checks the
+   event mailboxes and retries failed jobs (not every minute, so the Neon
+   database can sleep when nobody is using Billie); once a day it runs
+   retention, re-reads web pages and sends Monday's summary. Most work
+   doesn't wait for either: a request that queues work sends a message on
+   `billie-jobs`, and the Worker's queue handler starts it within seconds.
 6. Open the site and create the first admin. The set-up page asks for a
    set-up code: the `CRON_SECRET` value, so only whoever deployed Billie can
    claim the first account. Then invite the team from Settings.
+
+`pnpm preview` runs the built Worker on your computer (`docs/cloudflare.md`).
 
 Settings → Connections shows what's connected, every event mailbox and its
 status, and the webhook addresses to paste into Meta (WhatsApp) and Neon.
@@ -270,7 +277,9 @@ components/     UI (ui/ is the shared kit)
 lib/            everything else: ai, auth, bots, chat, conversations, db,
                 emails, jobs, knowledge, reports, team…
 tests/          unit/ (Vitest), e2e/ (Playwright), fixtures/
-docs/           guides for other systems (blueprint.md: the exhibitor manual; slack.md)
+docs/           guides: cloudflare.md (going live), blueprint.md (the exhibitor manual), slack.md
+scripts/        deploy checks and one-off scripts
+worker.ts       the Worker's entry: OpenNext's fetch, plus cron and queue handlers
 prototype/      the original clickable prototype (not part of the app)
 ```
 

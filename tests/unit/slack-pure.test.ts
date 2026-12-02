@@ -182,11 +182,11 @@ describe("Billie's posts in Slack", () => {
   it("has the same manifest in docs/slack.md as in Settings", () => {
     const guide = readFileSync(path.join(__dirname, "..", "..", "docs", "slack.md"), "utf8");
     const inGuide = /```yaml\n([\s\S]*?)```/.exec(guide)![1];
-    expect(inGuide.trim()).toBe(slackManifest("https://billie-teal.vercel.app").trim());
+    expect(inGuide.trim()).toBe(slackManifest("https://billie.billiechatbot.workers.dev").trim());
   });
 
   it("has a manifest Slack accepts: its rules for every field, a lowercase bot name", () => {
-    const base = "https://billie-teal.vercel.app";
+    const base = "https://billie.billiechatbot.workers.dev";
     const m = slackManifestObject(base);
     expect(manifestProblems(m)).toEqual([]);
     expect(slackManifest(base)).toContain("    display_name: billie\n");
@@ -205,7 +205,7 @@ describe("Billie's posts in Slack", () => {
   });
 
   it("writes the manifest as YAML Slack reads the same way", () => {
-    const yaml = slackManifest("https://billie-teal.vercel.app");
+    const yaml = slackManifest("https://billie.billiechatbot.workers.dev");
     // A colour starts with "#", which YAML would read as a comment: quoted.
     expect(yaml).toContain('  background_color: "#0d6a5b"\n');
     expect(yaml).toContain("  description: Media10's chat and email assistant.");
@@ -215,10 +215,12 @@ describe("Billie's posts in Slack", () => {
   });
 
   it("has a manifest with this Billie's own addresses and only the permissions it needs", () => {
-    const m = slackManifest("https://billie-teal.vercel.app");
-    expect(m).toContain("request_url: https://billie-teal.vercel.app/api/webhooks/slack/events");
+    const m = slackManifest("https://billie.billiechatbot.workers.dev");
     expect(m).toContain(
-      "request_url: https://billie-teal.vercel.app/api/webhooks/slack/interactions",
+      "request_url: https://billie.billiechatbot.workers.dev/api/webhooks/slack/events",
+    );
+    expect(m).toContain(
+      "request_url: https://billie.billiechatbot.workers.dev/api/webhooks/slack/interactions",
     );
     for (const scope of ["chat:write", "channels:history", "users:read.email", "im:write"])
       expect(m).toContain(`- ${scope}`);
