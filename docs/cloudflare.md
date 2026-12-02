@@ -54,7 +54,10 @@ so it's a separate project.
 5. **Workers Builds:** Workers & Pages → Create → Import a repository →
    `Umo86/billie-chat-bot`.
    - Build command: `pnpm install --frozen-lockfile && pnpm cf:build`
-   - Deploy command: `pnpm exec tsx lib/db/migrate.ts && pnpm exec opennextjs-cloudflare deploy`
+   - Deploy command: `pnpm exec opennextjs-cloudflare deploy`
+     (Vercel's deploys run the database migrations while both are live; once
+     Vercel is off, use `pnpm exec tsx lib/db/migrate.ts && pnpm exec opennextjs-cloudflare deploy`
+     with `DIRECT_DATABASE_URL` as a build variable.)
    - Branch: `cloudflare` for the trial, `main` after the switch.
    - Build variables (Settings → Build → Variables): `DIRECT_DATABASE_URL`
      (Neon direct string, for migrations), `NEXT_PUBLIC_APP_URL`,
