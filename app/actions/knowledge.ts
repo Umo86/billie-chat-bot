@@ -247,10 +247,15 @@ export async function startUploadAction(input: unknown) {
   const schema = z.object({
     kbId: z.uuid(),
     name: z.string().min(1).max(255),
-    size: z.number().int().positive().max(MAX_FILE_BYTES),
+    size: z.number().int().nonnegative(),
     type: z.string().max(200),
   });
   return runAction("knowledge.edit", schema, input, async (actor, d) => {
+    if (d.size === 0) throw new UserError("That file is empty.");
+    if (d.size > MAX_FILE_BYTES)
+      throw new UserError(
+        `That file is too big. The limit is ${Math.round(MAX_FILE_BYTES / 1024 / 1024)} MB.`,
+      );
     if (!fileKind(d.name, d.type))
       throw new UserError("Billie reads PDF, Word (.docx), Excel (.xlsx), CSV and text files.");
     await assertOnBotOf(actor, "knowledge.edit", "kb", d.kbId);
@@ -264,6 +269,8 @@ export async function startUploadAction(input: unknown) {
       kbId: d.kbId,
       actorId: actor.id,
       size: d.size,
+      name: d.name,
+      type: d.type,
       expires: Date.now() + TICKET_MS,
     });
     if (!ticket) {
@@ -287,7 +294,7 @@ export async function registerUploadAction(input: unknown) {
     if (!fileKind(d.name, d.type))
       throw new UserError("Billie reads PDF, Word (.docx), Excel (.xlsx), CSV and text files.");
     const t = readTicket(d.ticket, actor.id);
-    if (!t || t.kbId !== d.kbId)
+    if (!t || t.kbId !== d.kbId || t.name !== d.name || t.type !== d.type)
       throw new UserError(`${d.name} didn't finish uploading. Try again.`);
     await assertOnBotOf(actor, "knowledge.edit", "kb", d.kbId);
     const parts = [...d.parts].sort((a, b) => a.partNumber - b.partNumber);

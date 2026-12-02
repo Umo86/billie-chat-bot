@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
-import { sources } from "@/lib/db/schema";
+import { botMembers, sources } from "@/lib/db/schema";
 import type { Actor } from "@/lib/authz";
 import { PART_BYTES } from "@/lib/storage";
-import { hasDb, makeBot, makeUser } from "../helpers/db";
+import { hasDb, makeBot, makeUser, putOnBot } from "../helpers/db";
 import { fakeBucket, inWorker } from "../helpers/cloudflare";
 
 /**
@@ -38,6 +38,30 @@ function part(ticket: string, n: number, bytes: Uint8Array) {
       body: new Blob([bytes as Uint8Array<ArrayBuffer>]),
     }),
   );
+}
+
+/** A part sent as a stream: `sent` counts the bytes the route actually pulled. */
+function streamed(ticket: string, n: number, total: number, chunk: number, length?: number) {
+  const sent = { bytes: 0 };
+  let left = total;
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (left <= 0) return controller.close();
+      const size = Math.min(chunk, left);
+      left -= size;
+      sent.bytes += size;
+      controller.enqueue(new Uint8Array(size).fill(65));
+    },
+  });
+  const headers: Record<string, string> = { "x-upload-ticket": ticket };
+  if (length !== undefined) headers["content-length"] = String(length);
+  const request = new Request(`https://billie.test/api/files/upload?part=${n}`, {
+    method: "PUT",
+    headers,
+    body,
+    duplex: "half",
+  } as RequestInit);
+  return { sent, response: PUT(request) };
 }
 
 describe.skipIf(!hasDb)("big uploads in parts", () => {
@@ -145,5 +169,125 @@ describe.skipIf(!hasDb)("big uploads in parts", () => {
     const { kb } = await makeBot();
     const r = await startUploadAction({ kbId: kb.id, name: "c.csv", size: 10, type: "text/csv" });
     expect(r.ok).toBe(false);
+  });
+
+  it("refuses a part with no Content-Length without reading it", async () => {
+    actor = await makeUser("admin");
+    const { kb } = await makeBot();
+    await inWorker({ FILES: fakeBucket() }, async () => {
+      const started = await startUploadAction({
+        kbId: kb.id,
+        name: "d.csv",
+        size: 1000,
+        type: "text/csv",
+      });
+      const ticket = started.ok ? started.data!.ticket : "";
+      const chunked = streamed(ticket, 1, 1000, 100);
+      const res = await chunked.response;
+      expect(res.status).toBe(411);
+      expect((await res.json()).error).toMatch(/size/);
+      expect(chunked.sent.bytes).toBeLessThanOrEqual(100);
+      // A length that isn't the part's size is refused too.
+      expect((await streamed(ticket, 1, 1000, 100, 999).response).status).toBe(400);
+      expect((await streamed(ticket, 1, 1000, 100, 5000).response).status).toBe(400);
+    });
+  });
+
+  it("stops reading a stream that runs past the part's size", async () => {
+    actor = await makeUser("admin");
+    const { kb } = await makeBot();
+    await inWorker({ FILES: fakeBucket() }, async () => {
+      const started = await startUploadAction({
+        kbId: kb.id,
+        name: "e.csv",
+        size: 1000,
+        type: "text/csv",
+      });
+      const ticket = started.ok ? started.data!.ticket : "";
+      // Says 1000, sends 1,000,000 in 100-byte pieces.
+      const big = streamed(ticket, 1, 1_000_000, 100, 1000);
+      expect((await big.response).status).toBe(400);
+      expect(big.sent.bytes).toBeLessThan(5000);
+      // Says 1000, sends 900.
+      expect((await streamed(ticket, 1, 900, 100, 1000).response).status).toBe(400);
+      // Exactly 1000 is accepted.
+      expect((await streamed(ticket, 1, 1000, 100, 1000).response).status).toBe(200);
+    });
+  });
+
+  it("refuses the next part once the person is taken off the bot", async () => {
+    const editor = await makeUser("editor");
+    const { bot, kb } = await makeBot();
+    await putOnBot(bot.id, editor.id);
+    actor = editor;
+    await inWorker({ FILES: fakeBucket() }, async () => {
+      const started = await startUploadAction({
+        kbId: kb.id,
+        name: "f.csv",
+        size: PART_BYTES + 3,
+        type: "text/csv",
+      });
+      expect(started.ok).toBe(true);
+      const ticket = started.ok ? started.data!.ticket : "";
+      expect((await part(ticket, 1, new Uint8Array(PART_BYTES))).status).toBe(200);
+      await db.delete(botMembers).where(eq(botMembers.userId, editor.id));
+      const res = await part(ticket, 2, new Uint8Array(3));
+      expect(res.status).toBe(403);
+      expect((await res.json()).error).toMatch(/don't work on this bot/);
+    });
+  });
+
+  it("only registers the name and type the upload started with", async () => {
+    actor = await makeUser("admin");
+    const { kb } = await makeBot();
+    const FILES = fakeBucket();
+    await inWorker({ FILES }, async () => {
+      const started = await startUploadAction({
+        kbId: kb.id,
+        name: "g.csv",
+        size: 10,
+        type: "text/csv",
+      });
+      const ticket = started.ok ? started.data!.ticket : "";
+      const parts = [await (await part(ticket, 1, new Uint8Array(10))).json()];
+      const renamed = await registerUploadAction({
+        kbId: kb.id,
+        ticket,
+        parts,
+        name: "other.csv",
+        type: "text/csv",
+      });
+      expect(renamed.ok).toBe(false);
+      const retyped = await registerUploadAction({
+        kbId: kb.id,
+        ticket,
+        parts,
+        name: "g.csv",
+        type: "application/pdf",
+      });
+      expect(retyped.ok).toBe(false);
+      const ok = await registerUploadAction({
+        kbId: kb.id,
+        ticket,
+        parts,
+        name: "g.csv",
+        type: "text/csv",
+      });
+      expect(ok.ok).toBe(true);
+    });
+  });
+
+  it("says in plain words when a file is too big or empty", async () => {
+    actor = await makeUser("admin");
+    const { kb } = await makeBot();
+    const big = await startUploadAction({
+      kbId: kb.id,
+      name: "h.pdf",
+      size: 51 * 1024 * 1024,
+      type: "application/pdf",
+    });
+    expect(big).toMatchObject({ ok: false, error: "That file is too big. The limit is 50 MB." });
+    const empty = await startUploadAction({ kbId: kb.id, name: "i.pdf", size: 0, type: "x" });
+    expect(empty.ok).toBe(false);
   });
 });
