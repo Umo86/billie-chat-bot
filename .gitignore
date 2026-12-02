@@ -26,6 +26,7 @@ tests/e2e/.files/
 .wrangler/
 .dev.vars
 .dev.vars.*
+worker-startup.cpuprofile
 
 # misc
 .DS_Store
