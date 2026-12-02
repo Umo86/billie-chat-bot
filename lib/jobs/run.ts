@@ -1,6 +1,7 @@
 import "server-only";
 import { and, eq, isNull, lt, or } from "drizzle-orm";
-import { db } from "@/lib/db/client";
+import { db, WORKER_POOL_MAX } from "@/lib/db/client";
+import { cloudflare } from "@/lib/cloudflare";
 import { sources } from "@/lib/db/schema";
 import { microsoftConfigured } from "@/lib/config";
 import { londonParts } from "@/lib/time";
@@ -164,8 +165,14 @@ const handlers: Handlers = {
   },
 };
 
+/**
+ * On a Worker, fewer jobs at a time than its database pool has connections
+ * (lib/db/client.ts), so a job holding a transaction never waits on itself.
+ */
+export const WORKER_JOB_BATCH = WORKER_POOL_MAX - 1;
+
 export function runJobsNow(opts: { budgetMs?: number; long?: boolean } = {}) {
-  return runDueJobs(handlers, opts);
+  return runDueJobs(handlers, { ...opts, batch: cloudflare() ? WORKER_JOB_BATCH : undefined });
 }
 
 /** Web pages marked "re-read weekly" whose last read is over 7 days old. */

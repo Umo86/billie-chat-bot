@@ -3,9 +3,9 @@
  * in tests/unit/db-urls.test.ts); never logs or returns credentials anywhere
  * but to the database client.
  *
- * Neon's Vercel integration sets DATABASE_URL (pooled, "-pooler" host) and
- * DATABASE_URL_UNPOOLED (direct). The app runs on the pooled one; migrations
- * need a session, so they use the direct one.
+ * On Cloudflare the app reaches Neon through Hyperdrive (lib/db/client.ts)
+ * and these are only used by `next dev`, tests and scripts. Migrations need
+ * a session, so they use the direct (unpooled) connection: DIRECT_DATABASE_URL.
  */
 type Env = Record<string, string | undefined>;
 
