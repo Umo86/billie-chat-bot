@@ -2,6 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { supabaseAnonKey, supabaseUrl } from "./config";
+import { SESSION_ONLY_COOKIE, sessionCookieOptions } from "./session-only";
 import { sessionFromClaims } from "./supabase-claims";
 import { classify, type UpstreamError } from "./supabase-errors";
 import type { AuthProvider, AuthResult, AuthUser } from "./provider";
@@ -14,18 +15,20 @@ import type { AuthProvider, AuthResult, AuthUser } from "./provider";
  * the cookies it wrote, so it's safe to build from a Server Component too
  * (where setting cookies is refused and silently skipped).
  */
-async function serverClient() {
+async function serverClient(opts: { sessionOnly?: boolean } = {}) {
   const url = supabaseUrl();
   const key = supabaseAnonKey();
   if (!url) throw new Error("SUPABASE_URL is missing or isn't an https address.");
   if (!key) throw new Error("SUPABASE_ANON_KEY is missing.");
   const jar = await cookies();
+  const sessionOnly = opts.sessionOnly ?? jar.has(SESSION_ONLY_COOKIE);
   return createServerClient(url, key, {
     cookies: {
       getAll: () => jar.getAll(),
       setAll(list) {
         try {
-          for (const { name, value, options } of list) jar.set(name, value, options);
+          for (const { name, value, options } of list)
+            jar.set(name, value, sessionCookieOptions(options, sessionOnly));
         } catch {
           // Called from a Server Component render, where cookies can't be
           // set: the middleware (proxy.ts) refreshes the session instead.
@@ -64,11 +67,22 @@ export function supabaseProvider(): AuthProvider {
       if (error || !data?.claims) return null;
       return sessionFromClaims(data.claims);
     },
-    async signIn(email, password) {
-      const supabase = await serverClient();
+    async signIn(email, password, opts) {
+      const remember = opts?.remember ?? true;
+      const supabase = await serverClient({ sessionOnly: !remember });
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       const user = toUser(data?.user);
-      return user ? { ok: true, data: user } : fail(error);
+      if (!user) return fail(error);
+      const jar = await cookies();
+      if (remember) jar.delete(SESSION_ONLY_COOKIE);
+      else
+        jar.set(SESSION_ONLY_COOKIE, "1", {
+          httpOnly: true,
+          sameSite: "lax",
+          secure: true,
+          path: "/",
+        });
+      return { ok: true, data: user };
     },
     async signUp({ email, password, name }) {
       const supabase = await serverClient();
@@ -92,6 +106,7 @@ export function supabaseProvider(): AuthProvider {
     async signOut() {
       const supabase = await serverClient();
       await supabase.auth.signOut();
+      (await cookies()).delete(SESSION_ONLY_COOKIE);
     },
     async requestPasswordReset(email, redirectTo) {
       const supabase = await serverClient();

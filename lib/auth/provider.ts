@@ -25,7 +25,15 @@ export type AuthResult<T = undefined> =
 export interface AuthProvider {
   readonly name: "supabase" | "neon" | "local" | "none";
   getSession(): Promise<AuthSession | null>;
-  signIn(email: string, password: string): Promise<AuthResult<AuthUser>>;
+  /**
+   * `remember: false` (the sign-in page's "Remember me" unticked): the session
+   * ends when the browser closes. Remembered by default.
+   */
+  signIn(
+    email: string,
+    password: string,
+    opts?: { remember?: boolean },
+  ): Promise<AuthResult<AuthUser>>;
   signUp(input: { email: string; password: string; name: string }): Promise<AuthResult<AuthUser>>;
   signOut(): Promise<void>;
   /** Emails a link that opens `redirectTo?token=…`. */

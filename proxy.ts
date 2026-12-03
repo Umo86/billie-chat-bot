@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { SESSION_ONLY_COOKIE, sessionCookieOptions } from "@/lib/auth/session-only";
 import { authMode, authProblem } from "@/lib/auth/config";
 import { cspWithAncestors } from "@/lib/csp";
 import { frameMark } from "@/lib/chat/frame-mark";
@@ -39,7 +40,9 @@ async function supabaseSession(request: NextRequest): Promise<NextResponse> {
         setAll(list) {
           for (const { name, value } of list) request.cookies.set(name, value);
           response = NextResponse.next({ request });
-          for (const { name, value, options } of list) response.cookies.set(name, value, options);
+          const sessionOnly = request.cookies.has(SESSION_ONLY_COOKIE);
+          for (const { name, value, options } of list)
+            response.cookies.set(name, value, sessionCookieOptions(options, sessionOnly));
         },
       },
     });

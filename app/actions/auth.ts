@@ -58,6 +58,7 @@ async function signUpOrIn(
 export async function signIn(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
   const email = normaliseEmail(String(form.get("email") ?? ""));
   const password = String(form.get("password") ?? "");
+  const remember = form.get("remember") === "on";
   const no = (message: string) => failWith(message, { email });
   if (!email || !password) return no("Enter your email and password.");
   const ip = ipFrom(await headers());
@@ -65,7 +66,7 @@ export async function signIn(_prev: ActionResult | null, form: FormData): Promis
     return no("Too many attempts. Wait 15 minutes, then try again.");
 
   const auth = await authProvider();
-  const result = await auth.signIn(email, password);
+  const result = await auth.signIn(email, password, { remember });
   if (!result.ok)
     return no(
       result.code === "invalid_credentials"

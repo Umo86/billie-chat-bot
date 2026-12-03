@@ -42,7 +42,7 @@ function matches(account: Account, password: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-async function startSession(userId: string) {
+async function startSession(userId: string, remember = true) {
   const token = randomBytes(32).toString("base64url");
   const now = new Date();
   store().sessions.set(token, { userId, createdAt: now, expiresAt: new Date(+now + SESSION_MS) });
@@ -51,7 +51,8 @@ async function startSession(userId: string) {
     sameSite: "lax",
     secure: false, // tests run over plain http://localhost
     path: "/",
-    maxAge: SESSION_MS / 1000,
+    // Not remembered: no maxAge, so the cookie ends when the browser closes.
+    ...(remember ? { maxAge: SESSION_MS / 1000 } : {}),
   });
 }
 
@@ -76,7 +77,7 @@ export function localProvider(): AuthProvider {
       const account = [...store().accounts.values()].find((a) => a.id === s.userId);
       return account ? { user: publicUser(account), createdAt: s.createdAt } : null;
     },
-    async signIn(email, password): Promise<AuthResult<AuthUser>> {
+    async signIn(email, password, opts): Promise<AuthResult<AuthUser>> {
       const account = store().accounts.get(email.trim().toLowerCase());
       if (!account || !matches(account, password))
         return {
@@ -84,7 +85,7 @@ export function localProvider(): AuthProvider {
           code: "invalid_credentials",
           message: "That email and password don't match.",
         };
-      await startSession(account.id);
+      await startSession(account.id, opts?.remember ?? true);
       return { ok: true, data: publicUser(account) };
     },
     async signUp({ email, password, name }): Promise<AuthResult<AuthUser>> {

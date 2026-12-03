@@ -48,8 +48,13 @@ export function neonProvider(): AuthProvider {
       const created = data.session.createdAt ? new Date(data.session.createdAt) : null;
       return { user, createdAt: created };
     },
-    async signIn(email, password) {
-      const { data, error } = await auth.signIn.email({ email, password });
+    async signIn(email, password, opts) {
+      // rememberMe false: Better Auth's session cookie ends with the browser.
+      const { data, error } = await auth.signIn.email({
+        email,
+        password,
+        rememberMe: opts?.remember ?? true,
+      });
       const user = toUser(data?.user);
       return user ? { ok: true, data: user } : fail(error);
     },

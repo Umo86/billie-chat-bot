@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/form";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Note } from "@/components/ui/bits";
 import type { ActionResult } from "@/lib/actions/result";
 
@@ -65,14 +66,22 @@ export function SignInForm({
           />
         </Field>
         <Field id="password" label="Password">
-          <Input
-            id="password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-          />
+          <PasswordInput id="password" name="password" autoComplete="current-password" required />
         </Field>
+        <label className="flex items-start gap-2.5 text-sm">
+          <input
+            type="checkbox"
+            name="remember"
+            defaultChecked
+            className="mt-0.5 size-4 shrink-0 accent-primary"
+          />
+          <span>
+            Remember me
+            <span className="block text-muted-foreground">
+              Untick on a shared computer: you&apos;ll be signed out when the browser closes.
+            </span>
+          </span>
+        </label>
         {state && !state.ok ? <Note tone="bad">{state.error}</Note> : null}
         <Button type="submit" variant="primary" disabled={pending}>
           {pending ? "Signing in…" : "Sign in"}
@@ -129,10 +138,9 @@ export function SetUpForm({
           />
         </Field>
         <Field id="password" label="Password" hint="At least 10 characters.">
-          <Input
+          <PasswordInput
             id="password"
             name="password"
-            type="password"
             autoComplete="new-password"
             required
             minLength={10}
@@ -144,7 +152,7 @@ export function SetUpForm({
             label="Set-up code"
             hint="The CRON_SECRET value added in Vercel. It proves you're the person who deployed Billie."
           >
-            <Input id="code" name="code" type="password" autoComplete="off" required />
+            <PasswordInput id="code" name="code" autoComplete="off" required />
           </Field>
         ) : null}
         {state && !state.ok ? <Note tone="bad">{state.error}</Note> : null}
@@ -186,20 +194,18 @@ export function InviteForm({
           />
         </Field>
         <Field id="password" label="Password" hint="At least 10 characters.">
-          <Input
+          <PasswordInput
             id="password"
             name="password"
-            type="password"
             autoComplete="new-password"
             required
             minLength={10}
           />
         </Field>
         <Field id="confirm" label="Type it again">
-          <Input
+          <PasswordInput
             id="confirm"
             name="confirm"
-            type="password"
             autoComplete="new-password"
             required
             minLength={10}
@@ -262,20 +268,18 @@ export function ResetForm({ action, token }: { action: FormAction; token: string
       <form action={formAction} className="flex flex-col gap-4">
         <input type="hidden" name="token" value={token} />
         <Field id="password" label="New password">
-          <Input
+          <PasswordInput
             id="password"
             name="password"
-            type="password"
             autoComplete="new-password"
             required
             minLength={10}
           />
         </Field>
         <Field id="confirm" label="Type it again">
-          <Input
+          <PasswordInput
             id="confirm"
             name="confirm"
-            type="password"
             autoComplete="new-password"
             required
             minLength={10}
