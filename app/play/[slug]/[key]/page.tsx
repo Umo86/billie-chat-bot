@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ChatApp } from "@/components/chat/chat-app";
 import { botBySlug } from "@/lib/bots/load";
 import { publicBot, SLUG } from "@/lib/chat/public";
@@ -25,6 +25,8 @@ export default async function PlaygroundPage({
   const { slug, key } = await params;
   const bot = SLUG.test(slug) ? await botBySlug(slug) : null;
   if (!bot || !playKeyValid(bot.id, key)) notFound();
+  // Renamed since this link went out: on to its current address.
+  if (bot.slug !== slug) redirect(`/play/${bot.slug}/${key}`);
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-[760px] flex-col gap-3 sm:justify-center sm:px-4 sm:py-6">
       <div

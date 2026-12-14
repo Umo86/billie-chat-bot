@@ -64,6 +64,11 @@ export const bots = pgTable(
     name: text("name").notNull(),
     /** Public handle in the embed code and hosted link; never reused while the bot exists. */
     slug: text("slug").notNull(),
+    /** Addresses the bot had before it was renamed: old links and website code keep working. */
+    previousSlugs: text("previous_slugs")
+      .array()
+      .notNull()
+      .default(sql`ARRAY[]::text[]`),
     audience: audience("audience").notNull().default("exhibitors"),
     showName: text("show_name").notNull().default(""),
     /** The show's days, from the first of build-up to the last of breakdown (UK dates). */

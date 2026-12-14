@@ -288,6 +288,13 @@
       "when": 1794352089916,
       "tag": "0040_exhibitors_only",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797260800474,
+      "tag": "0041_bot_previous_slugs",
+      "breakpoints": true
     }
   ]
 }

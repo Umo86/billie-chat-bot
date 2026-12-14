@@ -393,6 +393,7 @@ export default async function BotPage({
           id: bot.id,
           name: bot.name,
           slug: bot.slug,
+          previousSlugs: bot.previousSlugs,
           status: bot.status,
           domains: bot.domains,
           audience: bot.audience,

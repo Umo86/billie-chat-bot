@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ChatApp } from "@/components/chat/chat-app";
 import { botBySlug } from "@/lib/bots/load";
 import { publicBot, SLUG } from "@/lib/chat/public";
@@ -25,6 +25,8 @@ export default async function HostedChatPage({ params }: { params: Promise<{ slu
   const { slug } = await params;
   const bot = SLUG.test(slug) ? await botBySlug(slug) : null;
   if (!bot || bot.status !== "live") notFound();
+  // Renamed since this link went out: on to its current address.
+  if (bot.slug !== slug) redirect(`/c/${bot.slug}`);
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-[760px] flex-col sm:justify-center sm:px-4 sm:py-6">
       <ChatApp bot={await publicBot(bot)} mode="page" channel="hosted" pageUrl={null} />
