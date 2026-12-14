@@ -364,6 +364,15 @@ test("build a bot with its own knowledge, test it and put it live", async ({ pag
   await play.getByLabel("Your message").fill("When does build-up start?");
   await play.getByLabel("Your message").press("Enter");
   await expect(play.getByText(/Monday 8 March at 8am/).first()).toBeVisible({ timeout: 20_000 });
+  // Not about the event: a fixed reply. The weather: a forecast.
+  await play.getByLabel("Your message").fill("Tell me a joke");
+  await play.getByLabel("Your message").press("Enter");
+  await expect(play.getByText(/Sorry, this isn't event related/).first()).toBeVisible({
+    timeout: 20_000,
+  });
+  await play.getByLabel("Your message").fill("Will it rain in London?");
+  await play.getByLabel("Your message").press("Enter");
+  await expect(play.getByText(/The forecast for London/).first()).toBeVisible({ timeout: 20_000 });
   await shot(play, "playground");
   // A changed key doesn't work, and the draft bot's public page stays closed.
   await play.goto(playLink.replace(/[A-Za-z0-9_-]{24}$/, "A".repeat(24)));
