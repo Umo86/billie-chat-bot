@@ -28,6 +28,10 @@ test("invite an editor from Settings; they join with the link", async ({ page, b
   // Only the bot Jo works on, and only its knowledge.
   await expect(p.getByTestId("bot-card")).toHaveCount(1);
   await expect(p.getByTestId("bot-card")).toContainText("Exhibitor Help");
+  // Its Playground link, to send to testers, is on the card.
+  await expect(p.getByTestId("bot-card").getByTestId("playground-link")).toContainText(
+    "/play/exhibitor-help/",
+  );
   await p.goto("/knowledge");
   await expect(p.getByRole("navigation", { name: "Bots" }).getByRole("link")).toHaveCount(1);
   await expect(p.getByRole("heading", { name: "Exhibitor Help" })).toBeVisible();

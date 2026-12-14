@@ -159,11 +159,14 @@ export function ChatApp({
   mode,
   channel,
   pageUrl,
+  playKey,
 }: {
   bot: PublicBot;
   mode: "widget" | "page";
-  channel: "web" | "hosted" | "try";
+  channel: "web" | "hosted" | "try" | "play";
   pageUrl: string | null;
+  /** The Playground link's key: lets testers chat with a draft bot. */
+  playKey?: string;
 }) {
   const key = storageKey(bot.slug, channel);
   const [token, setToken] = useState<string | null>(null);
@@ -193,7 +196,8 @@ export function ChatApp({
   const lastAt = useRef<string | null>(null);
   const on = textOn(bot.color);
   // For signed-in exhibitors only (Exhibitors step): anyone else is shown how to sign in.
-  const locked = bot.exhibitorsOnly && channel !== "try" && !signedIn && !stopped;
+  const testing = channel === "try" || channel === "play";
+  const locked = bot.exhibitorsOnly && !testing && !signedIn && !stopped;
   // Older saved settings may lack the second colour: the header colour stands in.
   const accent = bot.accent || bot.color;
   const onAccent = textOn(accent);
@@ -206,6 +210,7 @@ export function ChatApp({
         headers: {
           "Content-Type": "application/json",
           ...(tokenRef.current ? { Authorization: `Bearer ${tokenRef.current}` } : {}),
+          ...(playKey ? { "x-billie-play": playKey } : {}),
           ...init.headers,
         },
         cache: "no-store",
@@ -213,7 +218,7 @@ export function ChatApp({
       const body = await res.json().catch(() => ({}));
       return { res, body };
     },
-    [bot.slug, channel],
+    [bot.slug, channel, playKey],
   );
 
   const absorb = useCallback(
@@ -550,7 +555,7 @@ export function ChatApp({
             className="h-9 max-w-[110px] shrink-0 rounded-md bg-white object-contain px-1.5 py-1"
           />
         ) : null}
-        {channel === "try" ? (
+        {testing ? (
           <span className="rounded-md bg-black/20 px-2 py-0.5 text-[0.72rem] font-bold">TEST</span>
         ) : null}
         {(bot.signIn || signedIn) && status !== "closed" ? (

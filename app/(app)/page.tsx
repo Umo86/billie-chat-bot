@@ -11,6 +11,8 @@ import { BOT_TYPES } from "@/lib/bots/defaults";
 import { myBotIds } from "@/lib/auth/bots";
 import { timeAgo } from "@/lib/time";
 import { remindersToCheck } from "@/lib/exhibitors/reminders";
+import { playgroundUrl } from "@/lib/chat/playground";
+import { PlaygroundLink } from "@/components/bots/playground-link";
 
 export const metadata: Metadata = { title: "Home" };
 
@@ -171,6 +173,17 @@ export default async function HomePage({
                     </Link>
                   </Button>
                 </div>
+                {(() => {
+                  const url = playgroundUrl(b);
+                  return url ? (
+                    <PlaygroundLink
+                      url={url}
+                      id={`playground-${b.id}`}
+                      live={b.status === "live"}
+                      compact
+                    />
+                  ) : null;
+                })()}
               </Panel>
             ))}
           </div>

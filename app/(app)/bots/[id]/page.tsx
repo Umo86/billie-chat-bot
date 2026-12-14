@@ -18,6 +18,8 @@ import { RequestsPanel } from "@/components/bots/requests-panel";
 import { LinksPanel } from "@/components/bots/links-panel";
 import { EmailStep } from "@/components/bots/email-step";
 import { TestStep } from "@/components/bots/test-step";
+import { PlaygroundLink } from "@/components/bots/playground-link";
+import { playgroundUrl } from "@/lib/chat/playground";
 import { LiveStep } from "@/components/bots/live-step";
 import { ExhibitorsStep } from "@/components/bots/exhibitors-step";
 import { BlueprintPanel } from "@/components/bots/blueprint-panel";
@@ -363,14 +365,20 @@ export default async function BotPage({
       />
     );
   } else if (step === "test") {
+    const play = playgroundUrl(bot);
     body = (
-      <TestStep
-        botId={bot.id}
-        botSlug={bot.slug}
-        tests={bot.tests}
-        lastRun={bot.lastTestRun}
-        canEdit={canEdit}
-      />
+      <div className="flex flex-col gap-5">
+        {play ? (
+          <PlaygroundLink url={play} id="playground-url" live={bot.status === "live"} />
+        ) : null}
+        <TestStep
+          botId={bot.id}
+          botSlug={bot.slug}
+          tests={bot.tests}
+          lastRun={bot.lastTestRun}
+          canEdit={canEdit}
+        />
+      </div>
     );
   } else {
     const base = appUrl();

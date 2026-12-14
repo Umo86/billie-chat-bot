@@ -1,4 +1,5 @@
 import "server-only";
+import { playKeyValid } from "./playground";
 import { getActor } from "@/lib/auth/actor";
 import { can } from "@/lib/authz";
 import { botBySlug, type BotRow } from "@/lib/bots/load";
@@ -116,21 +117,28 @@ export function problem(status: number, error: string, extra: Record<string, unk
 
 /**
  * The bot for a chat request, and the channel it really is. A draft bot is
- * only for staff trying it ("try"); "try" is never trusted from a visitor.
+ * only for staff trying it ("try") or for testers with its Playground key
+ * ("play"); neither is ever trusted from a visitor without proof.
+ * Playground chats are stored as test chats ("try").
  */
 export async function chatBot(
   slug: string,
   asked: string | null,
-): Promise<{ bot: BotRow; channel: Channel } | Response> {
+  key: string | null = null,
+): Promise<{ bot: BotRow; channel: Channel; playground: boolean } | Response> {
   if (!SLUG.test(slug)) return problem(404, "This chat isn't available.");
   const bot = await botBySlug(slug);
   if (!bot) return problem(404, "This chat isn't available.");
+  if (asked === "play") {
+    if (!playKeyValid(bot.id, key)) return problem(404, "This test link doesn't work any more.");
+    return { bot, channel: "try", playground: true };
+  }
   const staff = asked === "try" || bot.status !== "live" ? await getActor() : null;
   if (bot.status !== "live" || asked === "try") {
     if (!staff || !can(staff, "bots.view")) return problem(404, "This chat isn't available.");
-    return { bot, channel: "try" };
+    return { bot, channel: "try", playground: false };
   }
-  return { bot, channel: asked === "hosted" ? "hosted" : "web" };
+  return { bot, channel: asked === "hosted" ? "hosted" : "web", playground: false };
 }
 
 /** The caller's chat (Authorization: Bearer <token>), or null when they have none. */

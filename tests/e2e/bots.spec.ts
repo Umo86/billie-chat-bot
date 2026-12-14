@@ -353,6 +353,25 @@ test("build a bot with its own knowledge, test it and put it live", async ({ pag
 
   await shot(page, "bot-test");
 
+  // The Playground: a link anyone can open to test the bot, even while it's a draft.
+  const playLink = (await page.locator("#playground-url").textContent())!.trim();
+  expect(playLink).toMatch(/\/play\/exhibitor-help\/[A-Za-z0-9_-]{24}$/);
+  const tester = await page.context().browser()!.newContext(); // signed out
+  const play = await tester.newPage();
+  await play.goto(playLink);
+  await expect(play.getByText("Playground: you're testing Exhibitor Help")).toBeVisible();
+  await expect(play.getByText("TEST", { exact: true })).toBeVisible();
+  await play.getByLabel("Your message").fill("When does build-up start?");
+  await play.getByLabel("Your message").press("Enter");
+  await expect(play.getByText(/Monday 8 March at 8am/).first()).toBeVisible({ timeout: 20_000 });
+  await shot(play, "playground");
+  // A changed key doesn't work, and the draft bot's public page stays closed.
+  await play.goto(playLink.replace(/[A-Za-z0-9_-]{24}$/, "A".repeat(24)));
+  await expect(play.getByText(/testing Exhibitor Help/)).toHaveCount(0);
+  await play.goto("/c/exhibitor-help");
+  await expect(play.getByText(/testing Exhibitor Help/)).toHaveCount(0);
+  await tester.close();
+
   // Step 9: go live.
   await page.getByRole("button", { name: "Continue to Go live" }).click();
   await expect(page.locator("#embed-code")).toContainText('data-bot="exhibitor-help"');

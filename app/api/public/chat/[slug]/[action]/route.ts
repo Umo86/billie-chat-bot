@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import { PLAY_HEADER } from "@/lib/chat/playground";
 import { z } from "zod";
 import { appUrl } from "@/lib/config";
 import { allow, clientKey, ipFrom, LIMITS } from "@/lib/rate-limit";
@@ -136,7 +137,11 @@ export async function GET(request: Request, ctx: Ctx): Promise<Response> {
       });
     }
     if (action !== "messages") return problem(404, "Not found.");
-    const found = await chatBot(slug, url.searchParams.get("channel"));
+    const found = await chatBot(
+      slug,
+      url.searchParams.get("channel"),
+      request.headers.get(PLAY_HEADER),
+    );
     if (found instanceof Response) return found;
     let conversation = await callerConversation(request, found.bot);
     if (!conversation) return problem(404, "This chat has ended. Start a new one.");
@@ -156,7 +161,7 @@ export async function GET(request: Request, ctx: Ctx): Promise<Response> {
 const messageBody = z.object({
   text: z.string().max(4000),
   pageUrl: z.string().max(1000).optional(),
-  channel: z.enum(["web", "hosted", "try"]).optional(),
+  channel: z.enum(["web", "hosted", "try", "play"]).optional(),
   /** From the exhibitor manual, with the first message of a chat (see "sign-in-token"). */
   signInToken: z.string().max(2048).optional(),
 });
@@ -217,9 +222,9 @@ export async function POST(request: Request, ctx: Ctx): Promise<Response> {
     (body as { channel?: string }).channel ?? new URL(request.url).searchParams.get("channel");
 
   try {
-    const found = await chatBot(slug, asked ?? null);
+    const found = await chatBot(slug, asked ?? null, request.headers.get(PLAY_HEADER));
     if (found instanceof Response) return found;
-    const { bot, channel } = found;
+    const { bot, channel, playground } = found;
     const ip = clientKey(ipFrom(await headers()));
     let conversation = await callerConversation(request, bot);
     let token: string | undefined;
@@ -318,6 +323,7 @@ export async function POST(request: Request, ctx: Ctx): Promise<Response> {
         channel,
         text: parsed.data.text,
         pageUrl,
+        playground,
       });
       return json(
         manual

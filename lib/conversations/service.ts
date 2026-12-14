@@ -248,6 +248,8 @@ export async function visitorMessage(input: {
   pageUrl?: string | null;
   waId?: string | null;
   externalId?: string | null;
+  /** A tester on the Playground: a test chat, but counted against the visitors' share. */
+  playground?: boolean;
 }): Promise<Turn> {
   const text = input.text.trim();
   if (!text) throw new ChatError("invalid", "Type a message first.");
@@ -358,7 +360,7 @@ export async function visitorMessage(input: {
           : { ...answerBot, requestTypes: typesFor(input.bot, exhibitor) },
       history,
       question: text,
-      from: input.channel === "try" ? "staff" : "visitor",
+      from: input.channel === "try" && !input.playground ? "staff" : "visitor",
       person,
       // Visitors only: tests and the try page always ask Claude.
       reuse: input.channel === "try" ? null : input.channel === "whatsapp" ? "whatsapp" : "web",
