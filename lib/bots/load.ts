@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { bots, knowledgeBases } from "@/lib/db/schema";
 import type { AnswerBot } from "@/lib/ai/answer";
@@ -16,10 +16,18 @@ export async function knowledgeBaseIdsFor(botId: string): Promise<string[]> {
   return rows.map((r) => r.id);
 }
 
+/**
+ * The bot at an address. A renamed bot keeps answering at its old addresses
+ * (website code, QR codes and links already sent out); its current one wins.
+ */
 export async function botBySlug(slug: string): Promise<BotRow | null> {
-  const bot = await db.query.bots.findFirst({
-    where: and(eq(bots.slug, slug), isNull(bots.deletedAt)),
-  });
+  const bot =
+    (await db.query.bots.findFirst({
+      where: and(eq(bots.slug, slug), isNull(bots.deletedAt)),
+    })) ??
+    (await db.query.bots.findFirst({
+      where: and(sql`${slug} = ANY(${bots.previousSlugs})`, isNull(bots.deletedAt)),
+    }));
   return bot ?? null;
 }
 

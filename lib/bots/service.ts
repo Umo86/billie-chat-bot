@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, ne } from "drizzle-orm";
 import { db, type Tx } from "@/lib/db/client";
 import { blueprintLinks, bots, deadlines, exhibitorLists, exhibitors } from "@/lib/db/schema";
 import { writeAudit } from "@/lib/audit";
@@ -83,8 +83,20 @@ export type BotPatch = Partial<
   }
 >;
 
+/**
+ * Addresses no other bot may take: every bot's current one and the old ones
+ * renamed bots still answer at. `except` leaves out a bot's own.
+ */
+export async function takenSlugs(tx: Tx | typeof db = db, except?: string): Promise<string[]> {
+  const rows = await tx
+    .select({ slug: bots.slug, previous: bots.previousSlugs })
+    .from(bots)
+    .where(except ? ne(bots.id, except) : undefined);
+  return rows.flatMap((r) => [r.slug, ...r.previous]);
+}
+
 export async function createBot(actor: Actor, look: BotLook): Promise<string> {
-  const taken = (await db.select({ slug: bots.slug }).from(bots)).map((r) => r.slug);
+  const taken = await takenSlugs();
   const { showDays, ...rest } = look;
   return db.transaction(async (tx) => {
     const [bot] = await tx
@@ -114,7 +126,8 @@ export async function createBot(actor: Actor, look: BotLook): Promise<string> {
 
 export async function updateBot(actor: Actor, id: string, patch: BotPatch): Promise<void> {
   const { showDays, ...rest } = patch;
-  const values: Omit<BotPatch, "showDays"> & ReturnType<typeof dayColumns> = {
+  const values: Omit<BotPatch, "showDays"> &
+    ReturnType<typeof dayColumns> & { slug?: string; previousSlugs?: string[] } = {
     ...rest,
     ...dayColumns(showDays),
   };
@@ -129,6 +142,8 @@ export async function updateBot(actor: Actor, id: string, patch: BotPatch): Prom
     const [before] = await tx
       .select({
         name: bots.name,
+        slug: bots.slug,
+        previousSlugs: bots.previousSlugs,
         audience: bots.audience,
         rules: bots.rules,
         quality: bots.quality,
@@ -137,6 +152,18 @@ export async function updateBot(actor: Actor, id: string, patch: BotPatch): Prom
       .where(and(eq(bots.id, id), isNull(bots.deletedAt)))
       .for("update");
     if (!before) throw new UserError("That bot no longer exists.");
+    // A new name gets a new address; the old one keeps working (botBySlug).
+    let moved: string | null = null;
+    if (patch.name !== undefined && patch.name !== before.name) {
+      const next = uniqueSlug(patch.name, await takenSlugs(tx, id));
+      if (next !== before.slug) {
+        moved = next;
+        values.slug = next;
+        values.previousSlugs = [
+          ...new Set([...before.previousSlugs.filter((s) => s !== next), before.slug]),
+        ];
+      }
+    }
     const switched = patch.audience !== undefined && patch.audience !== before.audience;
     if (switched) {
       // A visitor chatbot has no exhibitor list: one left on it would be out of sight.
@@ -165,7 +192,7 @@ export async function updateBot(actor: Actor, id: string, patch: BotPatch): Prom
       action: "update",
       summary: switched
         ? `Made "${bot.name}" ${patch.audience === "visitors" ? "a visitor" : "an exhibitor"} chatbot (it was ${before.audience === "visitors" ? "a visitor" : "an exhibitor"} chatbot)`
-        : `Changed ${Object.keys(patch).join(", ")} on "${bot.name}"`,
+        : `Changed ${Object.keys(patch).join(", ")} on "${bot.name}"${moved ? `; its chat link is now /c/${moved} (/c/${before.slug} still works)` : ""}`,
     });
   });
 }

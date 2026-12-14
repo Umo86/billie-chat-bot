@@ -17,6 +17,7 @@ import { createBotKnowledgeBase } from "@/lib/knowledge/bases";
 import { dateSnippet, findDates } from "@/lib/knowledge/dates";
 import { addToBot } from "./people";
 import { uniqueSlug } from "./slug";
+import { takenSlugs } from "./service";
 
 /**
  * Copies a bot for the next show or edition: its look, personality, rules,
@@ -35,7 +36,7 @@ export async function copyBot(
   });
   if (!from) throw new UserError("That bot no longer exists.");
   const name = next.name.trim().slice(0, 60) || `${from.name} (copy)`;
-  const taken = (await db.select({ slug: bots.slug }).from(bots)).map((r) => r.slug);
+  const taken = await takenSlugs();
 
   return db.transaction(async (tx) => {
     const [bot] = await tx

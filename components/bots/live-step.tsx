@@ -30,6 +30,8 @@ export function LiveStep({
     id: string;
     name: string;
     slug: string;
+    /** Addresses from before the bot was renamed; they still work. */
+    previousSlugs: string[];
     status: "draft" | "live";
     domains: string[];
     audience: "visitors" | "exhibitors";
@@ -146,6 +148,12 @@ export function LiveStep({
           <p className="break-all font-mono text-[0.88rem]" id="hosted-link">
             {hosted}
           </p>
+          {bot.previousSlugs.length ? (
+            <p className="text-sm text-muted-foreground" data-testid="old-links">
+              The address follows the bot&apos;s name. Older links, QR codes and website code still
+              work: {bot.previousSlugs.map((s) => `/c/${s}`).join(", ")}.
+            </p>
+          ) : null}
           <div className="flex flex-wrap gap-2">
             <CopyButton text={hosted} label="Copy link" selectId="hosted-link" />
             <Button asChild size="sm">
