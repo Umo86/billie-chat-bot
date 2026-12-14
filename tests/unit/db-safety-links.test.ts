@@ -62,7 +62,9 @@ describe.skipIf(!hasDb)("suspicious chats and the team's links (Postgres, stand-
       channel: "web",
       text: "Who will win the football tonight?",
     });
-    expect(turn.messages.at(-1)!.text).toMatch(/only help with questions about the show/);
+    expect(turn.messages.at(-1)!.text).toMatch(
+      /^Sorry, this isn.t event related, so I.m unable to help with that\./,
+    );
     expect(turn.stopped).toBeUndefined();
     const c = await db.query.conversations.findFirst({
       where: eq(conversations.id, turn.conversationId),

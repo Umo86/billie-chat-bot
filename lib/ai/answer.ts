@@ -7,7 +7,8 @@ import type {
   MessageSource,
   RequestType,
 } from "@/lib/types";
-import { suspiciousLine } from "@/lib/chat/safety";
+import { offTopicLine, suspiciousLine } from "@/lib/chat/safety";
+import { weatherPassage } from "@/lib/chat/weather";
 import { retrieve } from "@/lib/knowledge/search";
 import { answerJsonSchema, answerSchema, type AnswerFlag } from "./schemas";
 import { answerSystem, answerUser, knowledgeBlock, type PromptPassage, type Turn } from "./prompts";
@@ -103,8 +104,12 @@ export async function answerQuestion(input: {
 
   // Asked before today, as a chat's first question: the same answer, no tokens.
   const first = !history.some((t) => t.role === "visitor" || t.role === "agent");
+  // A weather question gets today's forecast, so its answer is never given again later.
+  const weather = await weatherPassage(question, bot);
   const reuse =
-    input.reuse && first && !input.person ? await reuseKey(bot, question, input.reuse) : null;
+    input.reuse && first && !input.person && !weather
+      ? await reuseKey(bot, question, input.reuse)
+      : null;
   if (reuse) {
     const again = await takeReused(reuse);
     if (again)
@@ -146,7 +151,7 @@ export async function answerQuestion(input: {
         kind: "text",
       }
     : null;
-  const passages = record ? [...found, record] : found;
+  const passages = [...found, ...(record ? [record] : []), ...(weather ? [weather] : [])];
 
   const call = {
     purpose: "answer" as const,
@@ -172,7 +177,8 @@ export async function answerQuestion(input: {
       history,
       question,
       new Date(),
-      record ? { n: passages.length, text: record.text } : undefined,
+      record ? { n: found.length + 1, text: record.text } : undefined,
+      weather ? { n: passages.length, text: weather.text } : undefined,
     ),
     schema: answerJsonSchema,
     maxTokens: bot.quality === "thorough" ? 1200 : 700,
@@ -224,12 +230,18 @@ export async function answerQuestion(input: {
   }
   const { result, reply } = chosen!;
   const suspicious = reply.flag === "suspicious";
+  const offTopic = reply.flag === "off_topic";
   // A suspicious message gets the fixed reply: nothing Claude wrote for it is shown.
   const handover = suspicious ? "none" : reply.handover;
   const { used, answer, request } = reply;
 
   const out: AnswerResult = {
-    answer: suspicious ? suspiciousLine(bot.contactEmail) : answer || NO_ANSWER,
+    // Fixed replies: nothing Claude wrote for a suspicious or off-topic message is shown.
+    answer: suspicious
+      ? suspiciousLine(bot.contactEmail)
+      : offTopic
+        ? offTopicLine(bot.showName)
+        : answer || NO_ANSWER,
     sources: handover === "none" && !suspicious ? citeSources(used, passages) : [],
     handover,
     confident: suspicious ? true : reply.confident,

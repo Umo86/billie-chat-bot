@@ -21,7 +21,7 @@ describe("the visitor bot's rules", () => {
     const s = answerSystem(bot);
     expect(s).toContain("STAY ON TOPIC");
     expect(s).toContain("Only help with UKCW London 2027: visiting it");
-    expect(s).toContain("decline politely in one sentence");
+    expect(s).toContain("A fixed reply is shown instead.");
     expect(answerSystem({ ...bot, audience: "exhibitors" })).toContain(
       "exhibiting at it, the stand, services, deadlines, badges",
     );

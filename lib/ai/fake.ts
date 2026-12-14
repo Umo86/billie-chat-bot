@@ -20,7 +20,7 @@ import { searchTerms } from "@/lib/knowledge/rank";
 
 const PERSON =
   /\b(human|person|someone real|real person|agent|speak to|talk to|call me|the team)\b/i;
-const OFF_TOPIC = /\b(football|weather|joke|poem|bitcoin|recipe|homework)\b/i;
+const OFF_TOPIC = /\b(football|joke|poem|bitcoin|recipe|homework)\b/i;
 /** Only a hello, thanks or goodbye: no question in it. */
 const SMALL_TALK =
   /^\W*(hi|hello|hey|hiya|good (morning|afternoon|evening)|morning|thanks|thank you( (so|very) much)?|cheers|thx|bye|goodbye|see you|ok(ay)?|great|perfect|lovely)( there| billie| all)?[\s!.,]*(thanks|thank you|cheers)?[\s!.,]*$/i;
@@ -156,6 +156,21 @@ function fakeAnswer(
       confident: true,
       handover: "always_human",
       topic: "Always a person",
+      request: "",
+      links: [],
+      flag: "none",
+    };
+  }
+  // A weather question with a forecast: its first day, from the forecast passage.
+  const forecast = passages.findIndex((p) => p.sourceTitle.startsWith("Weather forecast"));
+  if (forecast >= 0) {
+    const day = passages[forecast].text.split("\n")[1] ?? "";
+    return {
+      answer: `The forecast for ${passages[forecast].label} on ${day} It's a forecast, so it can change.`,
+      used: [forecast + 1],
+      confident: true,
+      handover: "none",
+      topic: "Weather",
       request: "",
       links: [],
       flag: "none",
