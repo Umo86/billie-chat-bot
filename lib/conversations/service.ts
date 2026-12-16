@@ -359,6 +359,8 @@ export async function visitorMessage(input: {
       history,
       question: text,
       from: input.channel === "try" ? "staff" : "visitor",
+      allowManualFaq:
+        input.channel === "hosted" && input.bot.slug === "ukcw-exhibitor-help" && !exhibitor,
       person,
       // Visitors only: tests and the try page always ask Claude.
       reuse: input.channel === "try" ? null : input.channel === "whatsapp" ? "whatsapp" : "web",

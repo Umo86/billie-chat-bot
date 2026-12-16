@@ -17,6 +17,7 @@ import { aiLimit, limitError, recordUsage } from "./usage";
 import { costMicros } from "./pricing";
 import { keepForReuse, reuseKey, takeReused } from "./reuse";
 import { getSettings } from "@/lib/settings";
+import { manualFaq } from "./manual-faq";
 
 /**
  * The answer engine: one function every channel uses (web chat, hosted
@@ -98,6 +99,7 @@ export async function answerQuestion(input: {
   person?: { record: string } | null;
   /** Visitors' chats: a first question asked again can get the earlier answer (lib/ai/reuse.ts). */
   reuse?: "web" | "whatsapp" | null;
+  allowManualFaq?: boolean;
 }): Promise<AnswerResult> {
   const { bot, history, question } = input;
 
@@ -209,6 +211,29 @@ export async function answerQuestion(input: {
         !["refused", "billing", "not_configured"].includes(err.code)
       )
         continue;
+      if (
+        input.allowManualFaq &&
+        !input.person &&
+        input.from === "visitor" &&
+        err instanceof AiError &&
+        ["billing", "unavailable", "not_configured"].includes(err.code)
+      ) {
+        const match = manualFaq(bot.showName, question, found);
+        if (match) {
+          const topic = match.passage.sourceTitle;
+          return {
+            answer: "From the exhibitor manual\n\n" + match.answer,
+            sources: citeSources([1], [match.passage]),
+            handover: "none",
+            confident: true,
+            topic,
+            request: null,
+            links: [],
+            flag: "none",
+            meta: { model: "manual-faq", topic, confident: true, handover: "none", passages: 1 },
+          };
+        }
+      }
       throw err;
     }
     if (input.countUsage !== false) {
