@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
-import { db, query } from "@/lib/db/client";
+import { db, query, type DbOrTx } from "@/lib/db/client";
 import { knowledgeBases, sources } from "@/lib/db/schema";
 import { writeAudit } from "@/lib/audit";
 import { enqueue } from "@/lib/jobs/queue";
@@ -125,8 +125,8 @@ export type ReplacePreview = {
   elsewhere: { id: string; title: string; kind: "file" | "web"; count: number }[];
 };
 
-async function assertKb(kbId: string) {
-  const kb = await db.query.knowledgeBases.findFirst({
+async function assertKb(kbId: string, runner: DbOrTx = db) {
+  const kb = await runner.query.knowledgeBases.findFirst({
     where: and(eq(knowledgeBases.id, kbId), isNull(knowledgeBases.deletedAt)),
     columns: { id: true, name: true },
   });
@@ -232,7 +232,7 @@ export async function replaceInKnowledge(
   replace: string,
 ): Promise<{ sources: number; matches: number }> {
   const done = await db.transaction(async (tx) => {
-    const kb = await assertKb(kbId);
+    const kb = await assertKb(kbId, tx);
     const rows = await tx
       .select({ id: sources.id, kind: sources.kind, title: sources.title, body: sources.body })
       .from(sources)

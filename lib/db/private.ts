@@ -90,7 +90,7 @@ class DatabaseStream extends Duplex {
   }
 }
 export function usesPrivateDatabase(env: Record<string, string | undefined> = process.env) {
-  const configured = Boolean(env.BILLIE_PRIVATE_DB?.trim());
+  const configured = Boolean(env.BILLIE_ISOLATED_DB?.trim());
   if (env.VERCEL_ENV === "production" && !configured)
     throw new Error("Missing production Supabase configuration");
   if (configured && (env.TEST_DATABASE_URL || env.E2E_DATABASE_URL || env.NODE_ENV === "test"))
@@ -99,7 +99,7 @@ export function usesPrivateDatabase(env: Record<string, string | undefined> = pr
 }
 
 export function privateDatabase(): PoolConfig {
-  const raw = process.env.BILLIE_PRIVATE_DB;
+  const raw = process.env.BILLIE_ISOLATED_DB;
   if (!raw) throw new Error("Private database configuration missing");
   let access: Access;
   try {
@@ -114,7 +114,7 @@ export function privateDatabase(): PoolConfig {
   return {
     host: "127.0.0.1",
     port: 5432,
-    database: "postgres",
+    database: "billie",
     user: access.user,
     password: access.password,
     ssl: false,

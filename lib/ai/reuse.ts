@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { and, eq, lt, sql } from "drizzle-orm";
-import { db, query } from "@/lib/db/client";
+import { db, query, type Tx } from "@/lib/db/client";
 import { aiUsage, answerCache } from "@/lib/db/schema";
 import { getSettings } from "@/lib/settings";
 import { londonDate } from "@/lib/time";
@@ -116,8 +116,8 @@ export async function keepForReuse(
 }
 
 /** Someone found this answer unhelpful: nobody else gets it again. */
-export async function forgetReused(botId: string, answerText: string): Promise<void> {
-  await db
+export async function forgetReused(tx: Tx, botId: string, answerText: string): Promise<void> {
+  await tx
     .delete(answerCache)
     .where(and(eq(answerCache.botId, botId), eq(answerCache.answerHash, sha(answerText))));
 }

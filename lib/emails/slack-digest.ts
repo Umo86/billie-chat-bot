@@ -48,6 +48,7 @@ export async function postEmailDigest(botId: string, now = new Date()): Promise<
     .limit(1);
   if (!box) return;
   const since = new Date(now.getTime() - 7 * 86_400_000);
+  const team = await slackPeopleFor(botId);
   await db.transaction(async (tx) => {
     // Claimed here, marked below: a post that fails leaves them for the retry.
     const rows = await tx
@@ -93,7 +94,6 @@ export async function postEmailDigest(botId: string, now = new Date()): Promise<
     const blocks: SlackBlock[] = [block.header(title), block.line(opening)];
     const ids: string[] = [];
     // The mailbox's manager, whoever handles an email's topic, and the show's Slack people.
-    const team = await slackPeopleFor(botId);
     for (const email of [box.managerEmail, ...rows.map((r) => r.routedEmail), ...team]) {
       if (!email) continue;
       const id = await slackUserIdFor(email).catch(() => null);

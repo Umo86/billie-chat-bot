@@ -35,13 +35,14 @@ async function main() {
     try {
       const expected = readMigrationFiles({ migrationsFolder: "lib/db/migrations" });
       const { rows } = await c.query(
-        "SELECT hash, created_at, current_schema() AS location FROM billie_drizzle.__drizzle_migrations ORDER BY id",
+        "SELECT hash, created_at, current_database() AS db_name, current_schema() AS location FROM billie_drizzle.__drizzle_migrations ORDER BY id",
       );
       if (
         !expected.length ||
         rows.length !== expected.length ||
         expected.some(
           (m, i) =>
+            rows[i].db_name !== "billie" ||
             rows[i].location !== "billie" ||
             rows[i].hash !== m.hash ||
             Number(rows[i].created_at) !== m.folderMillis,

@@ -229,12 +229,12 @@ GitHub Actions runs all of these on every push (`.github/workflows/ci.yml`).
 ## Deploy (Vercel, self-hosted Supabase and Neon Auth)
 
 1. Import the GitHub repo into Vercel. Region and cron jobs come from `vercel.json`.
-2. Production uses the sensitive Vercel variable `BILLIE_PRIVATE_DB`. It contains
+2. Production uses the sensitive Vercel variable `BILLIE_ISOLATED_DB`. It contains
    JSON fields `host`, `fingerprint` (SSH host key SHA-256 in base64 without padding),
    `privateKey` (base64 encoded OpenSSH key), `user` (session pooler username)
    and `password`. Keep it out of previews, test environments and source control.
    The restricted SSH account connects only to the loopback session pooler.
-   The runtime role uses the private `billie` schema. Apply new migrations
+   The runtime role uses the private `billie` schema in the dedicated `billie` database. Apply new migrations
    separately as the schema owner before deployment. Review explicit public
    schema references, grant the runtime role only necessary privileges, and
    record the original file hashes and timestamps in

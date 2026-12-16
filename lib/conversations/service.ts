@@ -750,7 +750,7 @@ export async function rateMessage(
       .returning({ id: messages.id, text: messages.text, createdAt: messages.createdAt });
     if (!m) throw new ChatError("not_found", "That answer isn't in this chat.");
     // Nobody else gets an unhelpful answer again without Claude.
-    if (rating === -1) await forgetReused(c.botId, m.text);
+    if (rating === -1) await forgetReused(tx, c.botId, m.text);
     const next = rating === -1 ? c.thumbsDownStreak + 1 : 0;
     await tx
       .update(conversations)
