@@ -1,9 +1,10 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   resolve: {
     tsconfigPaths: true,
-    alias: { "server-only": new URL("./tests/mocks/empty.ts", import.meta.url).pathname },
+    alias: { "server-only": fileURLToPath(new URL("./tests/mocks/empty.ts", import.meta.url)) },
   },
   test: {
     include: ["tests/unit/**/*.test.ts"],

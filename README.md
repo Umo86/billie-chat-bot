@@ -187,17 +187,17 @@ Chatbots, live handover and an email assistant for Media10 shows.
 
 ## How it's built
 
-| Part            | Choice                                                                        |
-| --------------- | ----------------------------------------------------------------------------- |
-| App             | Next.js 16 (App Router, server actions), React 19, TypeScript, Tailwind 4     |
-| Database        | Neon Postgres + pgvector, Drizzle ORM, `pg` pool (Neon's guidance for Vercel) |
-| Sign-in         | Neon Auth (managed Better Auth); roles and suspensions in Billie              |
-| AI              | Claude (Anthropic API), structured outputs, prompt caching, fallback model    |
-| Search          | Hybrid: Postgres full-text + Voyage embeddings (HNSW), fused with RRF         |
-| Background work | A job queue in Postgres, run straight after each request and by Vercel Cron   |
-| Files           | Vercel Blob (private)                                                         |
-| Channels        | WhatsApp Cloud API, Microsoft Graph (Outlook), Slack, Teams Workflows, Resend |
-| Hosting         | Vercel, London region (`lhr1`)                                                |
+| Part            | Choice                                                                            |
+| --------------- | --------------------------------------------------------------------------------- |
+| App             | Next.js 16 (App Router, server actions), React 19, TypeScript, Tailwind 4         |
+| Database        | Supabase Postgres + pgvector, Drizzle ORM, `pg` pool (Neon's guidance for Vercel) |
+| Sign-in         | Neon Auth (managed Better Auth); roles and suspensions in Billie                  |
+| AI              | Claude (Anthropic API), structured outputs, prompt caching, fallback model        |
+| Search          | Hybrid: Postgres full-text + Voyage embeddings (HNSW), fused with RRF             |
+| Background work | A job queue in Postgres, run straight after each request and by Vercel Cron       |
+| Files           | Vercel Blob (private)                                                             |
+| Channels        | WhatsApp Cloud API, Microsoft Graph (Outlook), Slack, Teams Workflows, Resend     |
+| Hosting         | Vercel, London region (`lhr1`)                                                    |
 
 ## Run it on your computer
 
@@ -226,12 +226,23 @@ pnpm build && pnpm test:e2e   # browser tests against the production build (E2E_
 
 GitHub Actions runs all of these on every push (`.github/workflows/ci.yml`).
 
-## Deploy (Vercel + Neon)
+## Deploy (Vercel, self-hosted Supabase and Neon Auth)
 
 1. Import the GitHub repo into Vercel. Region and cron jobs come from `vercel.json`.
-2. Connect Neon to the Vercel project (Vercel → Integrations → Neon) so
-   `DATABASE_URL` and the unpooled URL are set. Migrations run on every
-   deploy (`vercel-build`).
+2. Production uses the sensitive Vercel variable `BILLIE_PRIVATE_DB`. It contains
+   JSON fields `host`, `fingerprint` (SSH host key SHA-256 in base64 without padding),
+   `privateKey` (base64 encoded OpenSSH key), `user` (session pooler username)
+   and `password`. Keep it out of previews, test environments and source control.
+   The restricted SSH account connects only to the loopback session pooler.
+   The runtime role uses the private `billie` schema. Apply new migrations
+   separately as the schema owner before deployment. Review explicit public
+   schema references, grant the runtime role only necessary privileges, and
+   record the original file hashes and timestamps in
+   `billie_drizzle.__drizzle_migrations`. Production builds check this history
+   and fail if the connection or version is missing. Previews and development
+   use their own PostgreSQL URLs. Keep the Neon project active for staff login.
+   After production writes, reconcile those writes before reverting to a Neon
+   database deployment. Prefer a previous Supabase-backed build for rollback.
 3. Add environment variables (Settings → Environment Variables):
    - `NEON_AUTH_BASE_URL`: Neon Console → Auth → Configuration.
    - `NEON_AUTH_COOKIE_SECRET`: 32+ random characters; signs session cookies.

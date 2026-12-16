@@ -18,6 +18,7 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   // File readers run on the server only; keep them out of the bundler.
   serverExternalPackages: [
+    "ssh2",
     "unpdf",
     "exceljs",
     "mammoth",

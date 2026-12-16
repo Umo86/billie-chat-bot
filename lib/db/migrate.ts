@@ -1,11 +1,14 @@
 import "dotenv/config";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { privateDatabase, usesPrivateDatabase } from "./private";
+import { readMigrationFiles } from "drizzle-orm/migrator";
 import { Client } from "pg";
 import { describeDatabase, migrationDatabaseUrl, normaliseSsl } from "./urls";
 
 /**
- * `pnpm db:migrate` and the Vercel build (`vercel-build`): applies any
+ * Local and preview databases only. The production build checks existing
+ * migrations in the private schema. For other environments, apply any
  * migrations the database hasn't had, over the direct (unpooled)
  * connection, recording each in drizzle.__drizzle_migrations. Safe to run on
  * every deploy; prints the host, never the credentials.
@@ -24,6 +27,34 @@ export async function runMigrations(url: string, folder = "lib/db/migrations"): 
 }
 
 async function main() {
+  if (usesPrivateDatabase()) {
+    // The runtime account has no DDL privileges. Supabase schema changes are
+    // applied separately, then checked here before a build is released.
+    const c = new Client(privateDatabase());
+    await c.connect();
+    try {
+      const expected = readMigrationFiles({ migrationsFolder: "lib/db/migrations" });
+      const { rows } = await c.query(
+        "SELECT hash, created_at, current_schema() AS location FROM billie_drizzle.__drizzle_migrations ORDER BY id",
+      );
+      if (
+        !expected.length ||
+        rows.length !== expected.length ||
+        expected.some(
+          (m, i) =>
+            rows[i].location !== "billie" ||
+            rows[i].hash !== m.hash ||
+            Number(rows[i].created_at) !== m.folderMillis,
+        )
+      )
+        throw new Error("Supabase migration history mismatch");
+      await c.query("SELECT id FROM bots LIMIT 1");
+      console.log("Verified Billie Supabase schema and migration history.");
+    } finally {
+      await c.end();
+    }
+    return;
+  }
   const url = migrationDatabaseUrl();
   if (!url) {
     // A preview build without a database still builds; it just has nothing to migrate.

@@ -1,12 +1,13 @@
 import { attachDatabasePool } from "@vercel/functions";
 import type { SQL } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
+import { privateDatabase, usesPrivateDatabase } from "./private";
 import { Pool } from "pg";
 import * as schema from "./schema";
 import { appDatabaseUrl, normaliseSsl } from "./urls";
 
 /**
- * Server-only Postgres client, following Neon's guidance for Vercel Fluid
+ * Server-only Postgres client for Vercel Fluid
  * compute: node-postgres over TCP with a connection pool, registered with
  * attachDatabasePool so idle connections close before the function is
  * suspended (it does nothing outside Vercel). The pool is made on first use,
@@ -18,15 +19,20 @@ let instance: { db: DrizzleDb; pool: Pool } | null = null;
 
 function connect() {
   if (instance) return instance;
+  const remote = usesPrivateDatabase();
   const url = appDatabaseUrl();
-  if (!url) throw new Error("DATABASE_URL is not set");
-  const pool = new Pool({
-    connectionString: normaliseSsl(url),
-    max: 10,
-    idleTimeoutMillis: 10_000,
-    // A Neon compute that scaled to zero takes a moment to wake.
-    connectionTimeoutMillis: 15_000,
-  });
+  if (!remote && !url) throw new Error("DATABASE_URL is not set");
+  const pool = new Pool(
+    remote
+      ? privateDatabase()
+      : {
+          connectionString: normaliseSsl(url!),
+          max: 10,
+          idleTimeoutMillis: 10_000,
+          // A Neon compute that scaled to zero takes a moment to wake.
+          connectionTimeoutMillis: 15_000,
+        },
+  );
   // A dropped connection (compute restart, network) must not crash the process.
   pool.on("error", (err) => console.error("database pool error", err.message));
   attachDatabasePool(pool);
