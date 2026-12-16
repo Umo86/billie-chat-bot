@@ -40,8 +40,7 @@ export function BudgetForm({
       <div>
         <h2 className="text-[1.05rem]">Monthly budget</h2>
         <p className="mt-1 max-w-[68ch] text-sm text-muted-foreground">
-          What Claude may cost in a calendar month, in US dollars as Anthropic bills. Admins get a
-          Teams message at 80% and again at 100%.
+          Monthly AI budget in US dollars. Admins get a Teams message at 80% and again at 100%.
         </p>
       </div>
 
@@ -68,7 +67,7 @@ export function BudgetForm({
         {pct !== null && pct >= 100 ? (
           <Note tone={initial.hardStop ? "bad" : "warn"}>
             {initial.hardStop
-              ? "The budget is used up: Billie isn't using Claude until next month, or until the budget is raised. Chats go to the team, and email drafts wait."
+              ? "The budget is used up: Billie isn't using AI until next month, or until the budget is raised. Chats go to the team, and email drafts wait."
               : "The budget is used up. Billie keeps answering because the stop is off."}
           </Note>
         ) : null}
@@ -109,9 +108,9 @@ export function BudgetForm({
               Stop at the budget
             </label>
             <p className="max-w-[68ch] text-sm text-muted-foreground">
-              Once the month&apos;s budget is used up, Billie stops using Claude: chats go to the
-              team, and email drafts and suggested replies wait. Answers given again carry on, as
-              they cost nothing. Off, Billie keeps answering and admins are only told.
+              Once the month&apos;s budget is used up, Billie stops using AI: chats go to the team,
+              and email drafts and suggested replies wait. Answers given again carry on, as they
+              cost nothing. Off, Billie keeps answering and admins are only told.
             </p>
           </div>
           <Switch

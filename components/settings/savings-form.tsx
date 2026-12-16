@@ -18,7 +18,7 @@ const ITEMS: { key: Key; title: string; text: string }[] = [
   {
     key: "reuseAnswers",
     title: "Give the same answer again",
-    text: "When someone asks a bot the same first question as someone else that day, and nothing in its knowledge has changed, Billie gives the same answer without asking Claude: no tokens at all. Not in tests, not for signed-in exhibitors, not for questions with an email address or phone number. Marking an answer unhelpful stops it being given again.",
+    text: "When someone asks a bot the same first question as someone else that day, and nothing in its knowledge has changed, Billie gives the same answer without another AI call: no tokens at all. Not in tests, not for signed-in exhibitors, not for questions with an email address or phone number. Marking an answer unhelpful stops it being given again.",
   },
 ];
 
@@ -33,9 +33,9 @@ export function SavingsForm({ initial }: { initial: Record<Key, boolean> }) {
       <div>
         <h2 className="text-[1.05rem]">Saving tokens</h2>
         <p className="mt-1 max-w-[68ch] text-sm text-muted-foreground">
-          Billie already sends only the passages that matter, keeps the bot&apos;s knowledge in
-          Claude&apos;s cache between questions, sends only the last few messages of a chat, and
-          asks for short answers.
+          Billie already sends only the passages that matter, keeps the bot&apos;s knowledge in the
+          provider’s cache between questions, sends only the last few messages of a chat, and asks
+          for short answers.
         </p>
       </div>
       <ul className="flex flex-col gap-3">

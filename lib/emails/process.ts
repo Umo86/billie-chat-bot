@@ -153,7 +153,7 @@ export async function processEmail(emailId: string, opts: { redo?: boolean } = {
   } catch (err) {
     const message =
       err instanceof AiError && err.code === "not_configured"
-        ? "Claude isn't connected (ANTHROPIC_API_KEY)."
+        ? "The AI provider isn't configured."
         : err instanceof AiError && err.code === "cap_reached"
           ? `${err.message}. Billie will try again later.`
           : "Billie couldn't draft this one. It will try again.";

@@ -52,8 +52,8 @@ export async function saveBudgetAction(input: unknown) {
         actor.id,
         { monthlyBudgetCents: cents, budgetHardStop: cents !== null && d.hardStop },
         cents === null
-          ? "Removed the monthly Claude budget"
-          : `Set the monthly Claude budget to $${(cents / 100).toFixed(2)}${d.hardStop ? ", stopping at it" : ""}`,
+          ? "Removed the monthly AI budget"
+          : `Set the monthly AI budget to $${(cents / 100).toFixed(2)}${d.hardStop ? ", stopping at it" : ""}`,
       );
       revalidatePath("/settings");
     },

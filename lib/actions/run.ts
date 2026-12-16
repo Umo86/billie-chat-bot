@@ -24,12 +24,13 @@ export function friendly(err: unknown): string | null {
     return err.message;
   if (err instanceof AccountError || err instanceof UnsafeUrlError) return err.message;
   if (err instanceof AiError) {
-    if (err.code === "not_configured") return "Claude isn't connected yet (ANTHROPIC_API_KEY).";
+    if (err.code === "billing") return "Check the OpenAI API credit balance and usage limits.";
+    if (err.code === "not_configured") return "The AI provider isn't configured.";
     if (err.code === "cap_reached")
       return err.message.startsWith("This month")
-        ? "This month's Claude budget has been reached. An admin can raise it in Settings → AI."
+        ? "This month's AI budget has been reached. An admin can raise it in Settings → AI."
         : "Today's answer limit has been reached. Raise it in Settings.";
-    return "Claude couldn't answer just now. Try again in a moment.";
+    return "Billie couldn't answer just now. Try again in a moment.";
   }
   return null;
 }

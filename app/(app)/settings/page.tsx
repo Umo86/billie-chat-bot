@@ -19,7 +19,7 @@ import { SavingsForm } from "@/components/settings/savings-form";
 import { BudgetForm } from "@/components/settings/budget-form";
 import { budgetNow, monthName } from "@/lib/ai/budget";
 import { aiUsageReport, PERIODS, type Period } from "@/lib/ai/report";
-import { MODELS, priceLine, usd } from "@/lib/ai/pricing";
+import { MODELS, OPENAI_PRICES, priceLine, usd } from "@/lib/ai/pricing";
 import { modelFor } from "@/lib/ai/models";
 import { requireActor } from "@/lib/auth/actor";
 import { roleWorksOnEveryBot } from "@/lib/authz";
@@ -73,7 +73,7 @@ export default async function SettingsPage({
     body = (
       <div className="flex flex-col gap-4">
         <ModelsForm
-          models={MODELS.map((m) => ({
+          models={(aiProvider() === "openai" ? OPENAI_PRICES : MODELS).map((m) => ({
             id: m.id,
             name: m.name,
             blurb: m.blurb,
@@ -175,15 +175,15 @@ export default async function SettingsPage({
         vars: "NEON_AUTH_BASE_URL",
       },
       {
-        name: "Claude (answers and drafts)",
-        ok: aiProvider() === "anthropic",
-        detail:
-          aiProvider() === "anthropic"
-            ? "Connected"
-            : aiProvider() === "fake"
-              ? "Test stand-in"
-              : "Not set up",
-        vars: "ANTHROPIC_API_KEY",
+        name:
+          aiProvider() === "openai" ? "OpenAI (answers and drafts)" : "Claude (answers and drafts)",
+        ok: ["anthropic", "openai"].includes(aiProvider()),
+        detail: ["anthropic", "openai"].includes(aiProvider())
+          ? "Connected"
+          : aiProvider() === "fake"
+            ? "Test stand-in"
+            : "Not set up",
+        vars: aiProvider() === "openai" ? "OPENAI_API_KEY" : "ANTHROPIC_API_KEY",
       },
       {
         name: "Search (Voyage embeddings)",

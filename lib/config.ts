@@ -16,7 +16,7 @@ export function appUrl(env: Env = process.env): string {
   return `http://localhost:${env.PORT ?? "3000"}`;
 }
 
-export type AiProviderName = "anthropic" | "fake" | "none";
+export type AiProviderName = "openai" | "anthropic" | "fake" | "none";
 
 /**
  * Claude via the Anthropic API when ANTHROPIC_API_KEY is set. AI_PROVIDER=fake
@@ -25,7 +25,9 @@ export type AiProviderName = "anthropic" | "fake" | "none";
  */
 export function aiProvider(env: Env = process.env): AiProviderName {
   if (env.AI_PROVIDER === "fake" && env.VERCEL_ENV !== "production") return "fake";
-  if (env.ANTHROPIC_API_KEY?.trim()) return "anthropic";
+  if (env.OPENAI_API_KEY?.trim() || env.AI_PROVIDER?.trim() === "openai") return "openai";
+  // Never forward a misplaced OpenAI credential to Anthropic.
+  if (env.ANTHROPIC_API_KEY?.trim().startsWith("sk-ant-")) return "anthropic";
   return "none";
 }
 

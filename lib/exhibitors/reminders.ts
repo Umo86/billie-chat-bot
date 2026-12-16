@@ -72,7 +72,7 @@ export async function writeReminders(
       return void (await failed(
         limit === "daily"
           ? "Today's answer limit has been reached. Draft them again tomorrow, or raise the limit in Settings."
-          : "This month's Claude budget has been reached. An admin can raise it in Settings → AI.",
+          : "This month's AI budget has been reached. An admin can raise it in Settings → AI.",
       ));
     const due = dueLabel(d.dueOn);
     // Where they do it (Visit Connect, say): added word for word, never written by Claude.
@@ -114,7 +114,7 @@ export async function writeReminders(
     await tellRemindersReady(batchId);
   } catch (err) {
     if (err instanceof AiError && err.code === "not_configured")
-      return void (await failed("Claude isn't connected yet."));
+      return void (await failed("The AI provider isn't configured."));
     if (opts.lastTry || err instanceof PermanentJobError)
       return void (await failed("Billie couldn't write the reminder. Draft them again."));
     throw err; // tried again

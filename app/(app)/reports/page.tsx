@@ -234,7 +234,7 @@ export default async function ReportsPage({
 
       {usage ? (
         <p className="text-sm text-muted-foreground">
-          Claude use in this period: {fmt.format(usage.requests)} requests,{" "}
+          AI use in this period: {fmt.format(usage.requests)} requests,{" "}
           {fmt.format(usage.input + usage.output)} tokens
           {usage.cached ? ` (${fmt.format(usage.cached)} served from cache)` : ""}, about{" "}
           {usd(usage.cost)}.{" "}

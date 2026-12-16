@@ -28,7 +28,7 @@ export type AiLimit = "daily" | "monthly";
 /** What to tell people when a limit stops Claude. */
 export const LIMIT_LINE: Record<AiLimit, string> = {
   daily: "Today's answer limit has been reached",
-  monthly: "This month's Claude budget has been reached",
+  monthly: "This month's AI budget has been reached",
 };
 
 /**

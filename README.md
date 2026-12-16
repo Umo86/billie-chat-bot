@@ -248,7 +248,7 @@ GitHub Actions runs all of these on every push (`.github/workflows/ci.yml`).
    - `NEON_AUTH_COOKIE_SECRET`: 32+ random characters; signs session cookies.
    - `CRON_SECRET`: another long random value (`openssl rand -base64 32`).
    - `FIRST_ADMIN_EMAIL`: who may create the first admin account.
-   - `ANTHROPIC_API_KEY`, and optionally `VOYAGE_API_KEY`.
+   - Set `OPENAI_API_KEY` for OpenAI or `ANTHROPIC_API_KEY` for Claude. Keep keys server-side. During migration only, `AI_PROVIDER=openai` accepts an OpenAI key saved under the legacy Anthropic variable. Use `OPENAI_API_KEY` for new keys. Optional `VOYAGE_API_KEY` enables vector search.
    - Add **Vercel Blob** storage to the project for file uploads.
    - Optional: Resend, Microsoft 365 (event mailboxes), WhatsApp and Teams;
      see `.env.example`. Settings → Connections has the IT steps for

@@ -1,4 +1,5 @@
 import "server-only";
+import { openAIRequest, OpenAIError } from "./openai";
 import Anthropic from "@anthropic-ai/sdk";
 import { aiProvider } from "@/lib/config";
 import type { CheckSource, PromptEmail, PromptPassage, Turn } from "./prompts";
@@ -72,7 +73,7 @@ export type Usage = {
 export type StructuredResult = { json: unknown; model: string; usage: Usage; latencyMs: number };
 
 export type AiErrorCode =
-  "not_configured" | "unavailable" | "refused" | "invalid_output" | "cap_reached";
+  "billing" | "not_configured" | "unavailable" | "refused" | "invalid_output" | "cap_reached";
 
 export class AiError extends Error {
   constructor(
@@ -161,8 +162,16 @@ export async function structured(call: StructuredCall): Promise<StructuredResult
       latencyMs: Date.now() - started,
     };
   }
+  if (provider === "openai") {
+    try {
+      return await openAIRequest(call);
+    } catch (error) {
+      if (error instanceof OpenAIError) throw new AiError(error.code, error.message);
+      throw new AiError("unavailable", "OpenAI request failed");
+    }
+  }
   if (provider === "none") {
-    throw new AiError("not_configured", "ANTHROPIC_API_KEY is not set");
+    throw new AiError("not_configured", "AI credentials are missing");
   }
   try {
     return await callAnthropic(call, call.model);

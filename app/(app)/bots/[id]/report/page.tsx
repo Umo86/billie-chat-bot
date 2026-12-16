@@ -51,7 +51,7 @@ export default async function ShowReportPage({
     r.costPerChatMicros !== null
       ? {
           n: usdFine(r.costPerChatMicros),
-          label: `Claude cost a chat (${usd(r.costMicros ?? 0)} in all)`,
+          label: `AI cost per chat (${usd(r.costMicros ?? 0)} in all)`,
         }
       : {
           n: r.helpfulPct === null ? "–" : `${r.helpfulPct}%`,

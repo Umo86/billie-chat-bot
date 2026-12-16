@@ -139,7 +139,7 @@ export async function showReportPdf(r: ShowReport, made = new Date()): Promise<U
     [n(r.emailsDrafted), "email replies drafted"],
     [n(r.requests), "requests from chats"],
     r.costPerChatMicros !== null
-      ? [usdFine(r.costPerChatMicros), `Claude cost a chat (${usd(r.costMicros ?? 0)} in all)`]
+      ? [usdFine(r.costPerChatMicros), `AI cost per chat (${usd(r.costMicros ?? 0)} in all)`]
       : [r.helpfulPct === null ? "-" : `${r.helpfulPct}%`, "of rated answers were helpful"],
   ];
   const gap = 8;

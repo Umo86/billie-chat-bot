@@ -6,6 +6,8 @@
  * falls back to the other when the first is overloaded, so an answer still
  * goes out.
  */
+import { aiProvider } from "../config";
+export const OPENAI_MODELS = { fast: "gpt-5.4-mini", thorough: "gpt-5.4" };
 type Env = Record<string, string | undefined>;
 
 export type Quality = "fast" | "thorough";
@@ -20,6 +22,12 @@ export const DEFAULT_MODELS: Record<Quality, string> = {
 
 export function modelFor(quality: Quality, chosen: Chosen = {}, env: Env = process.env): string {
   const picked = quality === "thorough" ? chosen.thorough : chosen.fast;
+  if (aiProvider(env) === "openai") {
+    return picked && Object.values(OPENAI_MODELS).includes(picked)
+      ? picked
+      : OPENAI_MODELS[quality];
+  }
+  if (picked?.startsWith("gpt-")) return DEFAULT_MODELS[quality];
   const fromEnv = quality === "thorough" ? env.ANTHROPIC_MODEL_SMART : env.ANTHROPIC_MODEL_FAST;
   return picked?.trim() || fromEnv?.trim() || DEFAULT_MODELS[quality];
 }
@@ -29,5 +37,7 @@ export function fallbackFor(quality: Quality, chosen: Chosen = {}, env: Env = pr
   const own = modelFor(quality, chosen, env);
   const other = modelFor(quality === "thorough" ? "fast" : "thorough", chosen, env);
   if (other !== own) return other;
+  if (aiProvider(env) === "openai")
+    return own === OPENAI_MODELS.fast ? OPENAI_MODELS.thorough : OPENAI_MODELS.fast;
   return own === DEFAULT_MODELS.fast ? DEFAULT_MODELS.thorough : DEFAULT_MODELS.fast;
 }

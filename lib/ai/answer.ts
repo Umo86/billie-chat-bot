@@ -203,7 +203,12 @@ export async function answerQuestion(input: {
       result = await structured({ ...call, ...plan[i] });
     } catch (err) {
       // The cheaper try failing (busy, or a reply in the wrong shape) isn't the end.
-      if (!last && err instanceof AiError && err.code !== "refused") continue;
+      if (
+        !last &&
+        err instanceof AiError &&
+        !["refused", "billing", "not_configured"].includes(err.code)
+      )
+        continue;
       throw err;
     }
     if (input.countUsage !== false) {
@@ -310,7 +315,7 @@ const billedOf = (u: StructuredResult["usage"]) => ({
 
 /** The same model, allowing for dated versions ("claude-sonnet-5-5-20261015"). */
 function sameModel(a: string, b: string): boolean {
-  return a === b || a.startsWith(`${b}-`) || b.startsWith(`${a}-`);
+  return a.replace(/-\d{4}-?\d{2}-?\d{2}$/, "") === b.replace(/-\d{4}-?\d{2}-?\d{2}$/, "");
 }
 
 /** What the person sees when Claude can't be reached; the chat is then offered to the team. */

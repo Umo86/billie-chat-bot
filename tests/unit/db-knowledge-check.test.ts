@@ -161,7 +161,7 @@ describe.skipIf(!hasDb)("knowledge check (Postgres, stand-in Claude)", () => {
     }
     expect(await latestCheck(kb.id)).toMatchObject({
       status: "failed",
-      error: "Claude isn't connected yet (ANTHROPIC_API_KEY).",
+      error: "The AI provider isn't configured.",
     });
   });
 });

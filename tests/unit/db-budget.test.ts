@@ -29,11 +29,11 @@ describe("the monthly budget", () => {
       stopped: false,
     };
     const at80 = JSON.stringify(budgetCard(b, 80));
-    expect(at80).toContain("Claude has used 80% of this month's budget");
+    expect(at80).toContain("Billie has used 80% of this month's budget");
     expect(at80).toContain("Billie has used $41.00 of the $50.00 budget for November.");
-    expect(at80).toContain("At 100%, Billie stops using Claude");
+    expect(at80).toContain("At 100%, Billie stops using AI");
     const at100 = JSON.stringify(budgetCard({ ...b, hardStop: false, pct: 104 }, 100));
-    expect(at100).toContain("Claude's monthly budget is used up");
+    expect(at100).toContain("The monthly AI budget is used up");
     expect(at100).toContain("Billie keeps answering.");
     expect(at100).toContain("/settings?tab=ai");
   });
@@ -95,7 +95,7 @@ describe.skipIf(!hasDb)("the monthly budget (Postgres)", () => {
         history: [],
         question: "When does build-up start?",
       }),
-    ).rejects.toThrow(new AiError("cap_reached", "This month's Claude budget has been reached"));
+    ).rejects.toThrow(new AiError("cap_reached", "This month's AI budget has been reached"));
     const turn = await visitorMessage({
       bot,
       conversation: null,

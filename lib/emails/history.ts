@@ -143,7 +143,7 @@ export async function readHistory(
       );
     } catch (err) {
       if (err instanceof AiError && err.code === "not_configured")
-        return void (await finish("failed", "Claude isn't connected yet (ANTHROPIC_API_KEY)."));
+        return void (await finish("failed", "The AI provider isn't configured."));
       // One batch that went wrong doesn't spoil the rest.
       console.warn("history batch skipped", err instanceof Error ? err.message : err);
     }

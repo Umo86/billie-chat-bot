@@ -177,7 +177,7 @@ export async function writeSuggestion(
       );
   } catch (err) {
     if (err instanceof AiError && err.code === "not_configured") {
-      await save(failed("Claude isn't connected yet."));
+      await save(failed("The AI provider isn't configured."));
       return;
     }
     if (opts.lastTry || err instanceof PermanentJobError) {

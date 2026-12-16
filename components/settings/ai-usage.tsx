@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Note, Panel } from "@/components/ui/bits";
-import { modelName, PRICES_CHECKED, usd } from "@/lib/ai/pricing";
+import { modelName, usd } from "@/lib/ai/pricing";
 import { cn } from "@/lib/utils";
 
 type Totals = {
@@ -49,7 +49,7 @@ export function AiUsage({
   const max = Math.max(...report.days.map((d) => d.cost), 0);
   const tiles = [
     {
-      label: "Cost (Claude credits)",
+      label: "Estimated AI cost",
       value: usd(t.cost),
       lead: true,
       sub:
@@ -202,9 +202,8 @@ export function AiUsage({
       />
 
       <Note>
-        Costs are Billie&apos;s own count, worked out for each request from Anthropic&apos;s list
-        prices (checked {PRICES_CHECKED}), in US dollars, which is what Claude credits are. The
-        bill, and anything else on the same Claude account, is in the Claude Console.
+        Billie estimates costs in US dollars from recorded token usage and model prices. Check your
+        AI provider’s billing dashboard for the actual charge.
         {report.unpriced
           ? ` ${n(report.unpriced)} ${report.unpriced === 1 ? "request" : "requests"} from before Billie recorded models show tokens but no cost.`
           : ""}

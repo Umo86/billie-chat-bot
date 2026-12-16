@@ -52,12 +52,35 @@ export const MODELS: ModelInfo[] = [
   },
 ];
 
-export const MODEL_IDS = MODELS.map((m) => m.id) as [string, ...string[]];
+export const OPENAI_PRICES: ModelInfo[] = [
+  {
+    id: "gpt-5.4-mini",
+    name: "GPT-5.4 mini",
+    blurb: "Fast responses for routine questions and email sorting.",
+    input: 0.75,
+    cacheRead: 0.075,
+    cacheWrite: 0.75,
+    output: 4.5,
+  },
+  {
+    id: "gpt-5.4",
+    name: "GPT-5.4",
+    blurb: "Detailed exhibitor answers, show rules and drafts.",
+    input: 2.5,
+    cacheRead: 0.25,
+    cacheWrite: 2.5,
+    output: 15,
+    longOver: 272000,
+    long: { input: 5, cacheRead: 0.5, cacheWrite: 5, output: 22.5 },
+  },
+];
+const allModels = [...OPENAI_PRICES, ...MODELS];
+export const MODEL_IDS = allModels.map((m) => m.id) as [string, ...string[]];
 
 /** The model a reply came from ("claude-sonnet-5-5", or a dated version of it). */
 export function modelInfo(id: string): ModelInfo | null {
   const clean = id.trim().toLowerCase();
-  return MODELS.find((m) => clean === m.id || clean.startsWith(`${m.id}-`)) ?? null;
+  return allModels.find((m) => clean === m.id || clean.startsWith(`${m.id}-`)) ?? null;
 }
 
 /** "Claude Sonnet 5.5", or the id itself for a model Billie doesn't know. */

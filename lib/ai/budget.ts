@@ -12,7 +12,7 @@ import { usd } from "./pricing";
 /**
  * A monthly budget for Claude (Settings → AI), in US dollars as Anthropic
  * bills. Admins get a Teams message at 80% of it and at 100%, once each a
- * month. With the stop switched on, Billie stops using Claude at 100%:
+ * month. With the stop switched on, Billie stops using AI at 100%:
  * chats go to the team and drafts wait, until the month ends or the budget
  * is raised. Answers given again (no tokens) carry on either way.
  */
@@ -70,23 +70,23 @@ export function budgetCard(b: Budget, level: (typeof BUDGET_ALERTS)[number]) {
   const body =
     level === 100
       ? [
-          plainLine("Claude's monthly budget is used up", { bold: true, size: "Medium" }),
+          plainLine("The monthly AI budget is used up", { bold: true, size: "Medium" }),
           plainLine(`Billie has used ${of}.`),
           plainLine(
             b.hardStop
-              ? "Billie has stopped using Claude until the month ends or the budget is raised: chats go to the team, and email drafts wait."
+              ? "Billie has stopped using AI until the month ends or the budget is raised: chats go to the team, and email drafts wait."
               : "Billie keeps answering. To stop at the budget, switch on the stop in Settings → AI.",
           ),
         ]
       : [
-          plainLine(`Claude has used ${level}% of this month's budget`, {
+          plainLine(`Billie has used ${level}% of this month's budget`, {
             bold: true,
             size: "Medium",
           }),
           plainLine(`Billie has used ${of}.`),
           plainLine(
             b.hardStop
-              ? "At 100%, Billie stops using Claude: chats go to the team, and email drafts wait."
+              ? "At 100%, Billie stops using AI: chats go to the team, and email drafts wait."
               : "Billie keeps answering past the budget unless the stop is on in Settings → AI.",
           ),
         ];

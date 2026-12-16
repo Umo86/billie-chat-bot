@@ -217,7 +217,7 @@ export async function runKnowledgeCheck(
       .where(eq(knowledgeChecks.id, checkId));
   } catch (err) {
     if (err instanceof AiError && err.code === "not_configured")
-      return void (await fail("Claude isn't connected yet (ANTHROPIC_API_KEY)."));
+      return void (await fail("The AI provider isn't configured."));
     if (err instanceof AiError && err.code === "cap_reached")
       return void (await fail(
         err.message.startsWith("Today")
