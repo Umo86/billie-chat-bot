@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Reset your Billie password</title>
+  </head>
+  <body style="background: #f5f7f6; color: #163d35; font-family: Arial, sans-serif; padding: 28px">
+    <main
+      style="max-width: 480px; margin: auto; padding: 28px; background: white; border-radius: 16px"
+    >
+      <strong style="color: #0d6a5b; font-size: 22px">Billie</strong>
+      <h1 style="font-size: 24px">Reset your Billie password</h1>
+      <p style="line-height: 1.55">
+        Open this link in the browser where you requested the reset. If you did not request a new
+        password, you can ignore this email.
+      </p>
+      <a
+        href="{{ .ConfirmationURL }}"
+        style="
+          display: inline-block;
+          padding: 14px 20px;
+          background: #0d6a5b;
+          color: white;
+          border-radius: 8px;
+        "
+        >Choose a new password</a
+      >
+      <p style="font-size: 13px">
+        Keep this link private. Billie will never ask you to share your password.
+      </p>
+    </main>
+  </body>
+</html>

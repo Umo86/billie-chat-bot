@@ -12,7 +12,7 @@ export const baseCsp: readonly string[] = [
   "font-src 'self' data:",
   `img-src 'self' data: blob: ${BLOB}`,
   // Browser → Vercel Blob direct uploads (large exhibitor manuals).
-  `connect-src 'self' https://vercel.com ${BLOB}`,
+  `connect-src 'self' https://billiedb.umitbozdag.co.uk https://vercel.com ${BLOB}`,
   // The Try page shows the chat frame from this same app.
   "frame-src 'self'",
   "object-src 'none'",

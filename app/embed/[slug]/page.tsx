@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { timingSafeEqual } from "node:crypto";
 import { ChatApp } from "@/components/chat/chat-app";
 import { getActor } from "@/lib/auth/actor";
-import { can } from "@/lib/authz";
+import { mayOnBot } from "@/lib/auth/bots";
 import { botBySlug } from "@/lib/bots/load";
 import { cleanPageUrl, publicBot, SLUG } from "@/lib/chat/public";
 import { frameMark } from "@/lib/chat/frame-mark";
@@ -39,7 +39,7 @@ export default async function EmbedPage({
   const trying = sp.try === "1" || bot.status !== "live";
   if (trying) {
     const actor = await getActor();
-    if (!actor || !can(actor, "bots.view")) notFound();
+    if (!actor || !(await mayOnBot(actor, "bots.view", bot.id))) notFound();
   }
   const pageUrl = cleanPageUrl(sp.page);
   return (

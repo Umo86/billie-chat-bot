@@ -2,11 +2,11 @@
  * Sign-in configuration: pure functions of the environment (tested in
  * tests/unit/auth-config.test.ts).
  *
- * Who someone is (email and password) is Neon Auth's job: Neon's managed
- * Better Auth, with its users in the neon_auth schema of our database. What
+ * Supabase Auth provides identity on BillieDB. What
  * they may do in Billie (role, suspended or not) is ours, in the users table.
  */
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { billieDBSelected, billieDBConfig } from "../billiedb";
 
 type Env = Record<string, string | undefined>;
 
@@ -20,7 +20,7 @@ export const MIN_PASSWORD = 10;
  */
 export const LINK_GRACE_MS = 60_000;
 
-export type AuthMode = "neon" | "local" | "none";
+export type AuthMode = "supabase" | "neon" | "local" | "none";
 
 /**
  * "neon" whenever NEON_AUTH_BASE_URL is set (always, on a deployment).
@@ -29,6 +29,8 @@ export type AuthMode = "neon" | "local" | "none";
  * production. Otherwise sign-in isn't set up.
  */
 export function authMode(env: Env = process.env): AuthMode {
+  if (billieDBSelected(env)) return "supabase";
+  if (env.VERCEL || env.BILLIE_ISOLATED_DB || env.BILLIE_PRIVATE_DB) return "none";
   if (env.NEON_AUTH_BASE_URL?.trim()) return "neon";
   if (env.BILLIE_LOCAL_AUTH === "1" && !env.VERCEL) return "local";
   return "none";
@@ -70,7 +72,11 @@ export function neonCookieSecret(env: Env = process.env): string | null {
 /** What's missing for sign-in to work, in words for the sign-in page; null when ready. */
 export function authProblem(env: Env = process.env): string | null {
   const mode = authMode(env);
+  if (mode === "supabase")
+    return billieDBConfig(env) ? null : "Check the BillieDB authentication settings.";
   if (mode === "local") return null;
+  if (mode === "none" && env.VERCEL)
+    return "Sign-in is unavailable. Check the BillieDB configuration.";
   if (mode === "none")
     return "Sign-in isn't set up yet: add NEON_AUTH_BASE_URL in Vercel, then redeploy.";
   if (!neonAuthBaseUrl(env)) return "NEON_AUTH_BASE_URL must be the https Auth URL from Neon.";
@@ -85,7 +91,7 @@ export function authProblem(env: Env = process.env): string | null {
  * admin account on a fresh site. Locally, without CRON_SECRET, it isn't asked.
  */
 export function setupCodeRequired(env: Env = process.env): boolean {
-  return Boolean(env.CRON_SECRET?.trim()) || Boolean(env.VERCEL);
+  return billieDBSelected(env) || Boolean(env.CRON_SECRET?.trim()) || Boolean(env.VERCEL);
 }
 
 export function setupCodeValid(code: string, env: Env = process.env): boolean {
@@ -105,7 +111,7 @@ export function setupCodeValid(code: string, env: Env = process.env): boolean {
 export function firstAdminAllowed(email: string, env: Env = process.env): boolean {
   const required = env.FIRST_ADMIN_EMAIL?.trim().toLowerCase();
   if (required) return email.trim().toLowerCase() === required;
-  return !env.VERCEL;
+  return !env.VERCEL && !billieDBSelected(env);
 }
 
 export function passwordProblem(password: string): string | null {

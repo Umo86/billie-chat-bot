@@ -26,6 +26,13 @@ type Middleware = (request: NextRequest) => Promise<NextResponse>;
 let neonMiddleware: Middleware | undefined;
 
 async function staffSession(request: NextRequest): Promise<NextResponse> {
+  if (authMode() === "supabase" && !authProblem()) {
+    try {
+      return await (await import("@/lib/auth/supabase")).refreshStaff(request);
+    } catch {
+      return NextResponse.next();
+    }
+  }
   // Not set up yet (e.g. NEON_AUTH_COOKIE_SECRET missing): the sign-in pages say what to add.
   if (authMode() !== "neon" || authProblem()) return NextResponse.next();
   let response: NextResponse;

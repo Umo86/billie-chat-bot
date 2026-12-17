@@ -9,7 +9,7 @@ import { sessionAllowed } from "./config";
 import { authProvider } from "./provider";
 
 /**
- * Who is signed in (cached per request). Neon Auth says who the person is;
+ * Who is signed in (cached per request). The authentication provider says who the person is;
  * Billie's users table says whether they're on the team, active, and in
  * what role. A session older than the account's link to Billie is refused.
  * A hiccup reads as signed out and is logged, never a crash page.
@@ -19,7 +19,13 @@ export const getActor = cache(async (): Promise<Actor | null> => {
     const session = await (await authProvider()).getSession();
     if (!session) return null;
     const u = await db.query.users.findFirst({ where: eq(users.authUserId, session.user.id) });
-    if (!u || u.status !== "active") return null;
+    if (
+      !u ||
+      u.status !== "active" ||
+      (session.user.id.startsWith("supabase:") &&
+        u.email.toLowerCase() !== session.user.email.toLowerCase())
+    )
+      return null;
     if (!sessionAllowed(u.linkedAt, session.createdAt)) return null;
     return { id: u.id, email: u.email, name: u.fullName, role: u.role, status: u.status };
   } catch (err) {

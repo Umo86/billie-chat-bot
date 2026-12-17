@@ -1,18 +1,19 @@
 import "server-only";
+import { billieDBSelected } from "./billiedb";
+import { documents } from "./supabase-admin";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { blobConfigured } from "@/lib/config";
 
 /**
- * Where uploaded files live: Vercel Blob (private) when BLOB_READ_WRITE_TOKEN
- * is set, otherwise a local folder (development and tests only; refused on
- * Vercel, whose disk doesn't persist). Keys are "blob:<pathname>" or
- * "local:<relative path>", so the database records where each file is.
+ * Dedicated deployments use only private Supabase objects. Local and Blob
+ * keys are confined to environments where BillieDB is not selected.
  */
 const LOCAL_ROOT = path.join(process.cwd(), ".uploads");
 
-export function storageBackend(): "vercel-blob" | "local" | "none" {
+export function storageBackend(): "vercel-blob" | "local" | "none" | "supabase" {
+  if (billieDBSelected()) return "supabase";
   if (blobConfigured()) return "vercel-blob";
   return process.env.VERCEL ? "none" : "local";
 }
@@ -22,12 +23,22 @@ export function safeName(name: string): string {
     .basename(name)
     .normalize("NFKD")
     .replace(/[^\w.-]+/g, "-");
-  return base.replace(/^-+|-+$/g, "").slice(-120) || "file";
+  return (
+    base
+      .replace(/\.{2,}/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(-120) || "file"
+  );
 }
 
 export async function putFile(name: string, bytes: Buffer, contentType: string): Promise<string> {
   const pathname = `sources/${randomUUID()}/${safeName(name)}`;
   const backend = storageBackend();
+  if (backend === "supabase") {
+    const { error } = await documents().upload(pathname, bytes, { contentType, upsert: false });
+    if (error) throw new Error("Private upload failed");
+    return "supabase:" + pathname;
+  }
   if (backend === "vercel-blob") {
     const { put } = await import("@vercel/blob");
     await put(pathname, bytes, { access: "private", contentType, addRandomSuffix: false });
@@ -51,7 +62,17 @@ function localPath(key: string): string {
   return file;
 }
 
+function privatePath(key: string) {
+  if (!/^supabase:sources\/[\w./-]+$/.test(key) || key.includes(".."))
+    throw new Error("Invalid private file key");
+  return key.slice(9);
+}
 export async function readStoredFile(key: string): Promise<Buffer> {
+  if (billieDBSelected()) {
+    const { data, error } = await documents().download(privatePath(key));
+    if (error) throw new Error("Private download failed");
+    return Buffer.from(await data.arrayBuffer());
+  }
   if (key.startsWith("blob:")) {
     const { get } = await import("@vercel/blob");
     const res = await get(key.slice("blob:".length), { access: "private" });
@@ -64,6 +85,11 @@ export async function readStoredFile(key: string): Promise<Buffer> {
 
 export async function deleteStoredFile(key: string | null | undefined): Promise<void> {
   if (!key) return;
+  if (billieDBSelected()) {
+    const { error } = await documents().remove([privatePath(key)]);
+    if (error) throw new Error("Private deletion failed");
+    return;
+  }
   try {
     if (key.startsWith("blob:")) {
       const { del } = await import("@vercel/blob");
@@ -81,6 +107,10 @@ export const CLIENT_UPLOAD_PREFIX = "sources/";
 
 /** Size of a file the browser says it uploaded, or null if it isn't there. */
 export async function storedBlobSize(pathname: string): Promise<number | null> {
+  if (billieDBSelected()) {
+    const { data, error } = await documents().info(pathname);
+    return error ? null : Number(data.size ?? data.metadata?.size);
+  }
   if (!blobConfigured()) return null;
   try {
     const { head } = await import("@vercel/blob");

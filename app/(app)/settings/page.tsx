@@ -146,7 +146,8 @@ export default async function SettingsPage({
     body = <Privacy retentionMonths={s.retentionMonths} />;
   } else {
     const base = appUrl();
-    const dbUrl = appDatabaseUrl();
+    const dedicated = authMode() === "supabase";
+    const dbUrl = dedicated ? null : appDatabaseUrl();
     const [mailboxes, direct, slack, s] = await Promise.all([
       mailboxOverview(),
       directLinkLabel(),
@@ -157,22 +158,25 @@ export default async function SettingsPage({
     const rows: { name: string; ok: boolean; detail: string; vars?: string }[] = [
       {
         name: "Database",
-        ok: Boolean(dbUrl),
-        detail: dbUrl
-          ? `${isNeon(dbUrl) ? "Neon Postgres" : "Postgres"} · ${describeDatabase(dbUrl)}`
-          : "Not set up",
-        vars: "DATABASE_URL, DIRECT_DATABASE_URL",
+        ok: dedicated || Boolean(dbUrl),
+        detail: dedicated
+          ? "BillieDB · PostgreSQL"
+          : dbUrl
+            ? `${isNeon(dbUrl) ? "Neon Postgres" : "Postgres"} · ${describeDatabase(dbUrl)}`
+            : "Not set up",
+        vars: dedicated ? "BILLIEDB_CONNECTION" : "DATABASE_URL, DIRECT_DATABASE_URL",
       },
       {
         name: "Sign-in",
-        ok: authMode() === "neon",
-        detail:
-          authMode() === "neon"
+        ok: dedicated || authMode() === "neon",
+        detail: dedicated
+          ? "Supabase Auth"
+          : authMode() === "neon"
             ? "Neon Auth"
             : authMode() === "local"
               ? "Test stand-in (not for real use)"
               : "Not set up",
-        vars: "NEON_AUTH_BASE_URL",
+        vars: dedicated ? "SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY" : "NEON_AUTH_BASE_URL",
       },
       {
         name:
@@ -195,10 +199,14 @@ export default async function SettingsPage({
         vars: "VOYAGE_API_KEY",
       },
       {
-        name: "File storage (Vercel Blob)",
-        ok: blobConfigured(),
-        detail: blobConfigured() ? "Connected" : "Not set up: needed for uploads on the live site",
-        vars: "BLOB_READ_WRITE_TOKEN",
+        name: dedicated ? "Private files (BillieDB)" : "File storage (Vercel Blob)",
+        ok: dedicated || blobConfigured(),
+        detail: dedicated
+          ? "billie-documents"
+          : blobConfigured()
+            ? "Connected"
+            : "Not set up: needed for uploads on the live site",
+        vars: dedicated ? "SUPABASE_SECRET_KEY" : "BLOB_READ_WRITE_TOKEN",
       },
       {
         name: "Email out (Resend)",
@@ -404,17 +412,22 @@ export default async function SettingsPage({
               label: "Neon Auth sign-up check (Neon → Auth → Webhooks, event user.before_create)",
               url: `${base}/api/webhooks/neon-auth`,
             },
-          ].map((h) => (
-            <div key={h.id} className="flex flex-col gap-1">
-              <p className="text-sm font-semibold">{h.label}</p>
-              <div className="flex flex-wrap items-center gap-2">
-                <code id={h.id} className="break-all rounded-md bg-muted px-2 py-1 text-[0.85rem]">
-                  {h.url}
-                </code>
-                <CopyButton text={h.url} selectId={h.id} />
+          ]
+            .filter((h) => !dedicated || h.id !== "na-hook")
+            .map((h) => (
+              <div key={h.id} className="flex flex-col gap-1">
+                <p className="text-sm font-semibold">{h.label}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <code
+                    id={h.id}
+                    className="break-all rounded-md bg-muted px-2 py-1 text-[0.85rem]"
+                  >
+                    {h.url}
+                  </code>
+                  <CopyButton text={h.url} selectId={h.id} />
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
         </Panel>
       </div>
     );

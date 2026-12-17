@@ -11,7 +11,8 @@ export default async function ResetPasswordPage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
-  const { token, error } = await searchParams;
+  const { token: legacy, code, error } = await searchParams;
+  const token = code ?? legacy;
   if (!token || error || !/^[\w.~-]{8,512}$/.test(token))
     return (
       <LinkProblem message="This link has expired. Ask for a new one from the sign-in page." />

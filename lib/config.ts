@@ -2,6 +2,7 @@
  * Configuration read from the environment. No secrets are returned from
  * here; modules that need a key read it themselves, server-side only.
  */
+import { billieDBSelected } from "./billiedb";
 type Env = Record<string, string | undefined>;
 
 /** Product name in the app and emails (config, never hard-coded). */
@@ -68,5 +69,5 @@ export function teamsConfigured(env: Env = process.env): boolean {
 }
 
 export function blobConfigured(env: Env = process.env): boolean {
-  return Boolean(env.BLOB_READ_WRITE_TOKEN?.trim());
+  return !env.VERCEL && !billieDBSelected(env) && Boolean(env.BLOB_READ_WRITE_TOKEN?.trim());
 }

@@ -1,3 +1,4 @@
+import { billieDBSelected, requireBillieDB } from "../billiedb";
 import { createHash } from "node:crypto";
 import { Socket } from "node:net";
 import { Duplex } from "node:stream";
@@ -13,7 +14,7 @@ type Access = {
 };
 
 // Each PostgreSQL client owns a single authenticated, pinned SSH channel.
-// The VPS forces the command to the session pooler on loopback.
+// The VPS forwards this command only to the dedicated BillieDB container.
 class DatabaseStream extends Duplex {
   private socket = new Socket();
   ref() {
@@ -61,7 +62,7 @@ class DatabaseStream extends Duplex {
     this.ssh.connect({
       host,
       sock: this.socket,
-      username: "billie-db",
+      username: "billiedb-runtime",
       privateKey: Buffer.from(privateKey, "base64"),
       readyTimeout: 10000,
       keepaliveInterval: 15000,
@@ -90,16 +91,33 @@ class DatabaseStream extends Duplex {
   }
 }
 export function usesPrivateDatabase(env: Record<string, string | undefined> = process.env) {
-  const configured = Boolean(env.BILLIE_ISOLATED_DB?.trim());
-  if (env.VERCEL_ENV === "production" && !configured)
-    throw new Error("Missing production Supabase configuration");
-  if (configured && (env.TEST_DATABASE_URL || env.E2E_DATABASE_URL || env.NODE_ENV === "test"))
-    throw new Error("Private database access is disabled in tests");
-  return configured;
+  if (!billieDBSelected(env)) {
+    if (
+      [
+        env.DATABASE_URL,
+        env.POSTGRES_URL,
+        env.DIRECT_DATABASE_URL,
+        env.DATABASE_URL_UNPOOLED,
+        env.POSTGRES_URL_NON_POOLING,
+      ].some((s) => s && !["localhost", "127.0.0.1", "[::1]"].includes(new URL(s).hostname))
+    )
+      throw new Error("Remote database URLs disabled");
+    if (
+      env.VERCEL ||
+      env.VERCEL_ENV === "production" ||
+      env.BILLIE_ISOLATED_DB ||
+      env.BILLIE_PRIVATE_DB
+    )
+      throw new Error("Missing production BillieDB connection");
+    return false;
+  }
+  requireBillieDB(env);
+  return true;
 }
 
 export function privateDatabase(): PoolConfig {
-  const raw = process.env.BILLIE_ISOLATED_DB;
+  requireBillieDB();
+  const raw = process.env.BILLIEDB_CONNECTION;
   if (!raw) throw new Error("Private database configuration missing");
   let access: Access;
   try {
@@ -109,12 +127,18 @@ export function privateDatabase(): PoolConfig {
   }
   if (!access || typeof access !== "object")
     throw new Error("Invalid private database configuration");
-  if (!access.host || !access.user || !access.password || !access.privateKey || !access.fingerprint)
+  if (
+    access.host !== "187.124.118.228" ||
+    access.user !== "billiedb_app" ||
+    !access.password ||
+    !access.privateKey ||
+    !access.fingerprint
+  )
     throw new Error("Incomplete private database configuration");
   return {
     host: "127.0.0.1",
     port: 5432,
-    database: "billie",
+    database: "postgres",
     user: access.user,
     password: access.password,
     ssl: false,

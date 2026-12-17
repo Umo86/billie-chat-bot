@@ -2,7 +2,7 @@ import "server-only";
 import { authMode } from "./config";
 
 /**
- * The one door to sign-in. Billie talks to Neon Auth through this interface
+ * The one door to sign-in. Billie talks to Supabase or Neon Auth through this interface
  * (lib/auth/neon.ts); automated tests use an in-memory stand-in with the
  * same behaviour (lib/auth/local.ts). Nothing else imports either directly.
  */
@@ -23,7 +23,7 @@ export type AuthResult<T = undefined> =
   { ok: true; data: T } | { ok: false; code: AuthFailureCode; message: string };
 
 export interface AuthProvider {
-  readonly name: "neon" | "local" | "none";
+  readonly name: "supabase" | "neon" | "local" | "none";
   getSession(): Promise<AuthSession | null>;
   signIn(email: string, password: string): Promise<AuthResult<AuthUser>>;
   signUp(input: { email: string; password: string; name: string }): Promise<AuthResult<AuthUser>>;
@@ -71,6 +71,8 @@ const notConfigured: AuthProvider = {
 
 export async function authProvider(): Promise<AuthProvider> {
   switch (authMode()) {
+    case "supabase":
+      return (await import("./supabase")).supabaseProvider();
     case "neon":
       return (await import("./neon")).neonProvider();
     case "local":

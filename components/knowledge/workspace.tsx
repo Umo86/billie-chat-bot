@@ -49,7 +49,7 @@ export async function KnowledgeWorkspace({
             kbId={kbId}
             accept={ACCEPTED_EXTENSIONS}
             maxBytes={MAX_FILE_BYTES}
-            blobUploads={storage === "vercel-blob"}
+            blobUploads={storage === "supabase" ? "supabase" : storage === "vercel-blob"}
           />
         )
       ) : null}

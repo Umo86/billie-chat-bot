@@ -73,7 +73,12 @@ export async function signIn(_prev: ActionResult | null, form: FormData): Promis
         : result.message,
     );
   const member = await db.query.users.findFirst({ where: eq(users.authUserId, result.data.id) });
-  if (!member || member.status !== "active" || !sessionAllowed(member.linkedAt, new Date())) {
+  if (
+    !member ||
+    (auth.name === "supabase" && member.email.toLowerCase() !== result.data.email.toLowerCase()) ||
+    member.status !== "active" ||
+    !sessionAllowed(member.linkedAt, new Date())
+  ) {
     await auth.signOut();
     return no(
       member?.status === "suspended"
@@ -190,7 +195,7 @@ export async function requestPasswordReset(
   }
   return success(
     undefined,
-    "If that email is on the Billie team, a link to choose a new password is on its way. It works for 15 minutes.",
+    "If that email is on the Billie team, a link to choose a new password is on its way. Open it in this browser.",
   );
 }
 

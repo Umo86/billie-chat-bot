@@ -1,6 +1,6 @@
 import "server-only";
 import { getActor } from "@/lib/auth/actor";
-import { can } from "@/lib/authz";
+import { mayOnBot } from "@/lib/auth/bots";
 import { botBySlug, type BotRow } from "@/lib/bots/load";
 import { getSettings } from "@/lib/settings";
 import { signInWays } from "@/lib/exhibitors/service";
@@ -127,7 +127,8 @@ export async function chatBot(
   if (!bot) return problem(404, "This chat isn't available.");
   const staff = asked === "try" || bot.status !== "live" ? await getActor() : null;
   if (bot.status !== "live" || asked === "try") {
-    if (!staff || !can(staff, "bots.view")) return problem(404, "This chat isn't available.");
+    if (!staff || !(await mayOnBot(staff, "bots.view", bot.id)))
+      return problem(404, "This chat isn't available.");
     return { bot, channel: "try" };
   }
   return { bot, channel: asked === "hosted" ? "hosted" : "web" };

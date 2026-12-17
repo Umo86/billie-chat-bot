@@ -42,13 +42,21 @@ async function main() {
         rows.length !== expected.length ||
         expected.some(
           (m, i) =>
-            rows[i].db_name !== "billie" ||
+            rows[i].db_name !== "postgres" ||
             rows[i].location !== "billie" ||
             rows[i].hash !== m.hash ||
             Number(rows[i].created_at) !== m.folderMillis,
         )
       )
         throw new Error("Supabase migration history mismatch");
+      const identity = await c.query(
+        "SELECT current_user AS role, backend FROM billie_drizzle.backend_identity",
+      );
+      if (
+        identity.rows[0]?.role !== "billiedb_app" ||
+        identity.rows[0]?.backend !== "billiedb.umitbozdag.co.uk"
+      )
+        throw new Error("Wrong database instance");
       await c.query("SELECT id FROM bots LIMIT 1");
       console.log("Verified Billie Supabase schema and migration history.");
     } finally {

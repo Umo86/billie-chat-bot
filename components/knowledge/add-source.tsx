@@ -17,6 +17,7 @@ import {
   addTextAction,
   addWebAction,
   addWebsiteAction,
+  signDocumentAction,
   registerUploadAction,
   uploadFileAction,
 } from "@/app/actions/knowledge";
@@ -36,7 +37,7 @@ export function AddSource({
   kbId: string;
   accept: string[];
   maxBytes: number;
-  blobUploads: boolean;
+  blobUploads: boolean | "supabase";
   /** True when no file storage is set up (Vercel Blob missing on a deployment). */
   filesOff?: boolean;
 }) {
@@ -113,7 +114,7 @@ function FileDrop({
   kbId: string;
   accept: string[];
   maxBytes: number;
-  blobUploads: boolean;
+  blobUploads: boolean | "supabase";
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
@@ -140,21 +141,37 @@ function FileDrop({
     setBusy({ name: file.name, pct: 0 });
     try {
       if (blobUploads && file.size > DIRECT_LIMIT) {
-        const { upload } = await import("@vercel/blob/client");
-        const safe = file.name
-          .normalize("NFKD")
-          .replace(/[^\w.-]+/g, "-")
-          .slice(-120);
-        const blob = await upload(`sources/${safe}`, file, {
-          access: "private",
-          handleUploadUrl: "/api/blob/upload",
-          multipart: file.size > 8 * 1024 * 1024,
-          contentType: file.type || undefined,
-          onUploadProgress: (p) => setBusy({ name: file.name, pct: Math.round(p.percentage) }),
-        });
+        let pathname: string;
+        if (blobUploads === "supabase") {
+          const ticket = await signDocumentAction({ kbId, name: file.name, type: file.type });
+          if (!ticket.ok || !ticket.data) throw new Error("Upload unavailable");
+          const response = await fetch(ticket.data.url, {
+            method: "PUT",
+            body: file,
+            credentials: "omit",
+            redirect: "error",
+            headers: { "Content-Type": file.type || "application/octet-stream" },
+          });
+          if (!response.ok) throw new Error("Upload failed");
+          pathname = ticket.data.pathname;
+        } else {
+          const { upload } = await import("@vercel/blob/client");
+          const safe = file.name
+            .normalize("NFKD")
+            .replace(/[^\w.-]+/g, "-")
+            .slice(-120);
+          const blob = await upload(`sources/${safe}`, file, {
+            access: "private",
+            handleUploadUrl: "/api/blob/upload",
+            multipart: file.size > 8 * 1024 * 1024,
+            contentType: file.type || undefined,
+            onUploadProgress: (p) => setBusy({ name: file.name, pct: Math.round(p.percentage) }),
+          });
+          pathname = blob.pathname;
+        }
         const r = await registerUploadAction({
           kbId,
-          pathname: blob.pathname,
+          pathname,
           name: file.name,
           size: file.size,
           type: file.type,

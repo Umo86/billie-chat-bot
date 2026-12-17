@@ -21,7 +21,9 @@ import { answerGap, dismissGap, setKnowledgeBaseDeleted } from "@/lib/knowledge/
 import { passagesOf, sourceStatuses } from "@/lib/knowledge/queries";
 import { latestCheck, requestCheck } from "@/lib/knowledge/check";
 import { fileKind, MAX_FILE_BYTES } from "@/lib/knowledge/files";
-import { putFile, storedBlobSize } from "@/lib/storage";
+import { documents } from "@/lib/supabase-admin";
+import { billieDBSelected } from "@/lib/billiedb";
+import { safeName, putFile, storedBlobSize } from "@/lib/storage";
 import { UserError } from "@/lib/errors";
 import { assertOnBot, assertOnBotOf } from "@/lib/auth/bots";
 import { dismissLearning, saveLearning } from "@/lib/emails/learn";
@@ -222,7 +224,23 @@ export async function uploadFileAction(form: FormData): Promise<ActionResult<{ i
   }
 }
 
-/** Big files went straight from the browser to Vercel Blob; this records them. */
+export async function signDocumentAction(input: unknown) {
+  return runAction(
+    "knowledge.edit",
+    z.object({ kbId: z.uuid(), name: z.string().min(1).max(255), type: z.string().max(200) }),
+    input,
+    async (actor, d) => {
+      await assertOnBotOf(actor, "knowledge.edit", "kb", d.kbId);
+      if (!fileKind(d.name, d.type)) throw new UserError("Unsupported file.");
+      const pathname = ["sources", actor.id, d.kbId, crypto.randomUUID(), safeName(d.name)].join(
+        "/",
+      );
+      const { data, error } = await documents().createSignedUploadUrl(pathname, { upsert: false });
+      if (error) throw new UserError("Private upload unavailable.");
+      return { url: data.signedUrl, pathname };
+    },
+  );
+}
 export async function registerUploadAction(input: unknown) {
   const schema = z.object({
     kbId: z.uuid(),
@@ -239,13 +257,25 @@ export async function registerUploadAction(input: unknown) {
     if (!fileKind(d.name, d.type))
       throw new UserError("Billie reads PDF, Word (.docx), Excel (.xlsx), CSV and text files.");
     await assertOnBotOf(actor, "knowledge.edit", "kb", d.kbId);
+    if (billieDBSelected()) {
+      const parts = d.pathname.split("/");
+      if (
+        parts.length !== 5 ||
+        parts[1] !== actor.id ||
+        parts[2] !== d.kbId ||
+        !z.uuid().safeParse(parts[3]).success ||
+        parts[4] !== safeName(d.name)
+      )
+        throw new UserError("Invalid private upload.");
+    }
     // Trust the store, not the browser: the file must really be there.
     const size = await storedBlobSize(d.pathname);
-    if (size === null) throw new UserError(`${d.name} didn't finish uploading. Try again.`);
+    if (size === null || size !== d.size || size > MAX_FILE_BYTES)
+      throw new UserError(`${d.name} didn't finish uploading. Try again.`);
     const id = await addSource(actor, d.kbId, {
       kind: "file",
       name: d.name,
-      fileKey: `blob:${d.pathname}`,
+      fileKey: (billieDBSelected() ? "supabase:" : "blob:") + d.pathname,
       size,
       mimeType: d.type || "application/octet-stream",
     });

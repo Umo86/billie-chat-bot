@@ -78,7 +78,7 @@ describe("first-run set-up code", () => {
 describe("sign-in configuration problems", () => {
   const base = "https://ep-x.neonauth.eu-west-2.aws.neon.tech/neondb/auth";
   it("names what's missing", () => {
-    expect(authProblem({ VERCEL: "1" })).toMatch(/NEON_AUTH_BASE_URL/);
+    expect(authProblem({ VERCEL: "1" })).toMatch(/BillieDB/);
     expect(authProblem({ NEON_AUTH_BASE_URL: base })).toMatch(/NEON_AUTH_COOKIE_SECRET/);
     expect(
       authProblem({ NEON_AUTH_BASE_URL: base, NEON_AUTH_COOKIE_SECRET: "x".repeat(32) }),
