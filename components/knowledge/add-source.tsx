@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Earth, FileUp, Globe, MessageSquareText, Type } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -116,6 +116,7 @@ function FileDrop({
   maxBytes: number;
   blobUploads: boolean | "supabase";
 }) {
+  const inputId = useId();
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState<{ name: string; pct: number } | null>(null);
@@ -227,6 +228,7 @@ function FileDrop({
         />
       ) : (
         <DropZone
+          inputId={inputId}
           over={over}
           busy={busy}
           limit={limit}
@@ -238,7 +240,7 @@ function FileDrop({
       )}
       <input
         ref={input}
-        id="file-input"
+        id={inputId}
         type="file"
         multiple
         accept={accept.join(",")}
@@ -251,12 +253,14 @@ function FileDrop({
 }
 
 function DropZone({
+  inputId,
   over,
   busy,
   limit,
   onOver,
   onDrop,
 }: {
+  inputId: string;
   over: boolean;
   busy: { name: string; pct: number } | null;
   limit: number;
@@ -265,7 +269,7 @@ function DropZone({
 }) {
   return (
     <label
-      htmlFor="file-input"
+      htmlFor={inputId}
       onDragOver={(e) => {
         e.preventDefault();
         onOver(true);
@@ -301,6 +305,7 @@ function DropZone({
 }
 
 function PasteText({ kbId }: { kbId: string }) {
+  const prefix = useId();
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const { pending, run } = useRunner();
@@ -318,20 +323,20 @@ function PasteText({ kbId }: { kbId: string }) {
       }}
     >
       <Field
-        id="text-title"
+        id={prefix + "-text-title"}
         label="Title"
         hint="So you can find it later, e.g. Parking and transport"
       >
         <Input
-          id="text-title"
+          id={prefix + "-text-title"}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           maxLength={200}
         />
       </Field>
-      <Field id="text-body" label="Text">
+      <Field id={prefix + "-text-body"} label="Text">
         <Textarea
-          id="text-body"
+          id={prefix + "-text-body"}
           value={body}
           onChange={(e) => setBody(e.target.value)}
           className="min-h-44"
@@ -349,6 +354,7 @@ function PasteText({ kbId }: { kbId: string }) {
 }
 
 function TypedAnswer({ kbId }: { kbId: string }) {
+  const prefix = useId();
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const { pending, run } = useRunner();
@@ -369,9 +375,9 @@ function TypedAnswer({ kbId }: { kbId: string }) {
         For things that aren&apos;t written down anywhere, or that the bot keeps getting wrong.
         Typed answers are used ahead of documents.
       </p>
-      <Field id="qa-q" label="Question">
+      <Field id={prefix + "-qa-q"} label="Question">
         <Input
-          id="qa-q"
+          id={prefix + "-qa-q"}
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           placeholder="Can we bring our own forklift?"
@@ -379,9 +385,9 @@ function TypedAnswer({ kbId }: { kbId: string }) {
           required
         />
       </Field>
-      <Field id="qa-a" label="Answer">
+      <Field id={prefix + "-qa-a"} label="Answer">
         <Textarea
-          id="qa-a"
+          id={prefix + "-qa-a"}
           value={answer}
           onChange={(e) => setAnswer(e.target.value)}
           maxLength={4000}
@@ -438,6 +444,7 @@ function Website({ kbId }: { kbId: string }) {
 }
 
 function WebPage({ kbId }: { kbId: string }) {
+  const prefix = useId();
   const [url, setUrl] = useState("");
   const [weekly, setWeekly] = useState(true);
   const { pending, run } = useRunner();
@@ -452,12 +459,12 @@ function WebPage({ kbId }: { kbId: string }) {
       }}
     >
       <Field
-        id="web-url"
+        id={prefix + "-web-url"}
         label="Page address"
         hint="A public page, such as the show's FAQ or travel page. Billie reads just that page."
       >
         <Input
-          id="web-url"
+          id={prefix + "-web-url"}
           type="url"
           inputMode="url"
           value={url}
@@ -484,6 +491,7 @@ function WebPage({ kbId }: { kbId: string }) {
 }
 
 function WholeWebsite({ kbId }: { kbId: string }) {
+  const prefix = useId();
   const [url, setUrl] = useState("");
   const [leaveOut, setLeaveOut] = useState("");
   const [max, setMax] = useState("200");
@@ -502,12 +510,12 @@ function WholeWebsite({ kbId }: { kbId: string }) {
       }}
     >
       <Field
-        id="site-url"
+        id={prefix + "-site-url"}
         label="Website address"
         hint="The home page, or the sitemap's address. Billie finds the pages from the sitemap (or the home page's links), reads them all, and looks again every week: new pages are added and gone ones taken out."
       >
         <Input
-          id="site-url"
+          id={prefix + "-site-url"}
           type="url"
           inputMode="url"
           value={url}
@@ -517,7 +525,7 @@ function WholeWebsite({ kbId }: { kbId: string }) {
         />
       </Field>
       <LeaveOutFields
-        id="site-new"
+        id={prefix + "-site-new"}
         leaveOut={leaveOut}
         setLeaveOut={setLeaveOut}
         max={max}

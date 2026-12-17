@@ -38,7 +38,7 @@ export async function KnowledgeWorkspace({
       {canAdd ? (
         storage === "none" ? (
           <AddSource
-            key={kbId}
+            key={"upload-" + kbId}
             kbId={kbId}
             accept={ACCEPTED_EXTENSIONS}
             maxBytes={0}
@@ -47,7 +47,7 @@ export async function KnowledgeWorkspace({
           />
         ) : (
           <AddSource
-            key={kbId}
+            key={"upload-" + kbId}
             kbId={kbId}
             accept={ACCEPTED_EXTENSIONS}
             maxBytes={MAX_FILE_BYTES}

@@ -99,7 +99,7 @@ test("build a bot with its own knowledge, test it and put it live", async ({ pag
 
   await page.getByRole("tab", { name: "Files" }).click();
   await page
-    .locator("#file-input")
+    .locator('input[type="file"]:visible')
     .setInputFiles(path.join(__dirname, "..", "fixtures", "parking.csv"));
   // The upload panel follows the file: "Billie is learning", then a tick and "Billie is ready".
   const learning = page.getByTestId("learning-panel");
