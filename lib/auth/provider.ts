@@ -26,7 +26,12 @@ export interface AuthProvider {
   readonly name: "supabase" | "neon" | "local" | "none";
   getSession(): Promise<AuthSession | null>;
   signIn(email: string, password: string): Promise<AuthResult<AuthUser>>;
-  signUp(input: { email: string; password: string; name: string }): Promise<AuthResult<AuthUser>>;
+  signUp(input: {
+    email: string;
+    password: string;
+    name: string;
+    newMemberInvite?: boolean;
+  }): Promise<AuthResult<AuthUser>>;
   signOut(): Promise<void>;
   /** Emails a link that opens `redirectTo?token=…`. */
   requestPasswordReset(email: string, redirectTo: string): Promise<AuthResult>;

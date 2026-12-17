@@ -131,11 +131,13 @@ export default async function SettingsPage({
     body = (
       <Team
         me={actor.id}
+        initialBot={bots.find((b) => b.id === sp.bot)?.id}
+        key={sp.bot ?? "team"}
         members={members.map((m) => ({
           ...m,
           linked: Boolean(m.linked),
           everyBot: roleWorksOnEveryBot(m.role),
-          bots: (byPerson.get(m.id) ?? []).map((b) => b.name),
+          assigned: byPerson.get(m.id) ?? [],
         }))}
         invitations={invitations.map((i) => ({ ...i, expiresAt: i.expiresAt.toISOString() }))}
         bots={bots.map((b) => ({ id: b.id, name: b.name }))}
@@ -436,8 +438,12 @@ export default async function SettingsPage({
   return (
     <>
       <PageHeader
-        title="Settings"
-        lede="The team, privacy, alerts, connections and the AI. Admins only."
+        title={tab === "team" ? "Team" : "Settings"}
+        lede={
+          tab === "team"
+            ? "Add users, choose their roles and assign bots."
+            : "Manage privacy, alerts, connections and AI."
+        }
       />
       <TabsNav
         label="Settings sections"

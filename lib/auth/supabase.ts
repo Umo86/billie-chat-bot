@@ -106,7 +106,7 @@ export function supabaseProvider(): AuthProvider {
         return unavailable;
       }
     },
-    async signUp({ email, password, name }) {
+    async signUp({ email, password, name, newMemberInvite = false }) {
       const existing = await this.signIn(email, password);
       if (!existing.ok && existing.code === "not_allowed") {
         const auth = await serverAuth();
@@ -124,7 +124,7 @@ export function supabaseProvider(): AuthProvider {
         const { error } = await billieAdmin().auth.admin.createUser({
           email,
           password,
-          email_confirm: false,
+          email_confirm: newMemberInvite,
           user_metadata: { name },
         });
         if (error?.code === "weak_password")
@@ -132,6 +132,7 @@ export function supabaseProvider(): AuthProvider {
         if (error?.code === "email_exists" || error?.code === "user_already_exists")
           return { ok: false, code: "user_exists", message: "Use your existing password." };
         if (error) return unavailable;
+        if (newMemberInvite) return this.signIn(email, password);
         const sent = await auth.resend({
           type: "signup",
           email,

@@ -12,7 +12,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const counts = await navCounts(actor);
   await sweepWhileBusy();
   return (
-    <div className="mx-auto grid min-h-dvh w-full max-w-[1440px] grid-cols-1 gap-4 py-4 pl-[max(16px,env(safe-area-inset-left))] pr-[max(16px,env(safe-area-inset-right))] lg:grid-cols-[236px_minmax(0,1fr)] lg:gap-6">
+    <div className="billie-workspace min-h-dvh lg:grid lg:grid-cols-[232px_minmax(0,1fr)] xl:grid-cols-[248px_minmax(0,1fr)]">
       <Rail
         name={actor.name}
         roleLabel={ROLE_LABEL[actor.role]}
@@ -25,7 +25,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         }}
         signOut={signOut}
       />
-      <main id="main" className="flex min-w-0 flex-col gap-5 pb-14">
+      <main
+        id="main"
+        className="mx-auto flex w-full max-w-[1340px] min-w-0 flex-col gap-5 px-4 pt-5 pb-14 sm:px-6 sm:pt-7 lg:px-8 xl:gap-6 xl:px-10 xl:pt-9"
+      >
         {children}
       </main>
     </div>

@@ -6,7 +6,28 @@ test.describe.configure({ mode: "serial" });
 
 test("invite an editor from Settings; they join with the link", async ({ page, browser }) => {
   await signInAsAdmin(page);
-  await page.goto("/settings?tab=team");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: /Menu/ }).click();
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Try a bot" })
+    .click();
+  await expect(page.locator("iframe")).toBeVisible();
+  await page.goto("/");
+  await page
+    .getByTestId("bot-card")
+    .filter({ hasText: "Exhibitor Help" })
+    .getByRole("link", { name: "Manage access" })
+    .click();
+  await page.getByRole("link", { name: /Add user to this bot/ }).click();
+  await expect(page.getByLabel("Role", { exact: true })).toHaveValue("editor");
+  await expect(page.getByRole("checkbox", { name: "Exhibitor Help" })).toBeChecked();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Team", exact: true })
+    .click();
   await page.getByLabel("Work email").fill("jo.editor@media10.test");
   await page.getByLabel("Name", { exact: true }).fill("Jo Editor");
   await page.getByLabel("Role", { exact: true }).selectOption("editor");
@@ -28,6 +49,11 @@ test("invite an editor from Settings; they join with the link", async ({ page, b
   // Only the bot Jo works on, and only its knowledge.
   await expect(p.getByTestId("bot-card")).toHaveCount(1);
   await expect(p.getByTestId("bot-card")).toContainText("Exhibitor Help");
+  const editUrl = await p
+    .getByTestId("bot-card")
+    .getByRole("link", { name: "Edit", exact: true })
+    .getAttribute("href");
+  expect(editUrl).toBeTruthy();
   await p.goto("/knowledge");
   await expect(p.getByRole("navigation", { name: "Bots" }).getByRole("link")).toHaveCount(1);
   await expect(p.getByRole("heading", { name: "Exhibitor Help" })).toBeVisible();
@@ -35,12 +61,31 @@ test("invite an editor from Settings; they join with the link", async ({ page, b
   await p.goto("/settings");
   await expect(p).toHaveURL(/\/\?denied=1$/);
   await expect(p.getByText("Your role doesn't include that page.")).toBeVisible();
-  await jo.close();
+  await expect(
+    p.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Team", exact: true }),
+  ).toHaveCount(0);
 
   await page.reload();
   const joRow = page.getByTestId("member-row").filter({ hasText: "Jo Editor" });
   await expect(joRow).toBeVisible();
   await expect(joRow.getByTestId("member-bots")).toHaveText("Works on Exhibitor Help");
+  await joRow.getByRole("button", { name: "Assign bots" }).click();
+  await joRow.getByRole("checkbox", { name: "Exhibitor Help" }).uncheck();
+  await joRow.getByRole("button", { name: "Save assignments" }).click();
+  await expect(joRow.getByTestId("member-bots")).toHaveText("No bots assigned");
+  await p.goto("/");
+  await expect(p.getByTestId("bot-card")).toHaveCount(0);
+  await p.goto(editUrl!);
+  await expect(p.getByRole("heading", { name: "Access restricted" })).toBeVisible();
+  await expect(p.locator("main")).not.toContainText("Exhibitor Help");
+  await expect(p.getByLabel("Bot name")).toHaveCount(0);
+  await joRow.getByRole("button", { name: "Assign bots" }).click();
+  await joRow.getByRole("checkbox", { name: "Exhibitor Help" }).check();
+  await joRow.getByRole("button", { name: "Save assignments" }).click();
+  await expect(joRow.getByTestId("member-bots")).toHaveText("Works on Exhibitor Help");
+  await p.goto("/");
+  await expect(p.getByTestId("bot-card")).toHaveCount(1);
+  await jo.close();
   // Suspend Jo: the next request is refused.
   await page
     .getByTestId("member-row")

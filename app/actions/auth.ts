@@ -42,9 +42,10 @@ async function signUpOrIn(
   email: string,
   password: string,
   name: string,
+  newMemberInvite = false,
 ): Promise<AuthResult<AuthUser>> {
   const auth = await authProvider();
-  const created = await auth.signUp({ email, password, name });
+  const created = await auth.signUp({ email, password, name, newMemberInvite });
   if (created.ok || created.code !== "user_exists") return created;
   const signedIn = await auth.signIn(email, password);
   if (signedIn.ok || signedIn.code !== "invalid_credentials") return signedIn;
@@ -153,7 +154,14 @@ export async function acceptInvite(
   if (!invitation)
     return no("This link has expired or was already used. Ask an admin for a new one.");
   const startedAt = new Date();
-  const signedIn = await signUpOrIn(invitation.email, password, name || invitation.fullName);
+  // Only a validated, admin-issued link for a new profile can replace a second email.
+  const member = await db.query.users.findFirst({ where: eq(users.email, invitation.email) });
+  const signedIn = await signUpOrIn(
+    invitation.email,
+    password,
+    name || invitation.fullName,
+    !!invitation.invitedBy && !member,
+  );
   if (!signedIn.ok) return no(signedIn.message);
   try {
     await acceptInvitation(token, signedIn.data, startedAt);

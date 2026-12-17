@@ -408,3 +408,40 @@
     transform: scale(1.1);
   }
 }
+
+.workspace-nav {
+  display: flex;
+  flex-direction: column;
+  padding-top: env(safe-area-inset-top);
+}
+.workspace-nav .brand-mark {
+  background: #92ead1;
+}
+.workspace-nav .brand-mark::after {
+  border-color: #103e38;
+}
+.workspace-nav :focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+.billie-workspace h1 {
+  letter-spacing: -0.035em;
+}
+.bot-live {
+  --tint: #35bc94;
+}
+.bot-draft {
+  --tint: #9381ec;
+}
+.bot-summary {
+  background-color: color-mix(in srgb, var(--tint) 11%, var(--card));
+  background-image: repeating-radial-gradient(
+    circle at 100% 110%,
+    transparent 0 11px,
+    color-mix(in srgb, var(--tint) 19%, transparent) 11px 12px,
+    transparent 12px 15px
+  );
+  background-size: 76px 100%;
+  background-position: right bottom;
+  background-repeat: no-repeat;
+}

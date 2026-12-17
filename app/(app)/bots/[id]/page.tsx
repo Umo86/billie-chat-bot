@@ -72,17 +72,17 @@ export default async function BotPage({
   const { id } = await params;
   const sp = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const bot = await botById(id);
-  if (!bot) notFound();
-  if (!(await mayOnBot(actor, "bots.view", bot.id)))
+  if (!(await mayOnBot(actor, "bots.view", id)))
     return (
       <>
-        <PageHeader title={bot.name} />
+        <PageHeader title="Access restricted" />
         <Note tone="warn">
           You don&apos;t work on this bot. An admin can add you on its People step.
         </Note>
       </>
     );
+  const bot = await botById(id);
+  if (!bot) notFound();
   const steps = stepsFor(bot.audience);
   const step: StepKey = steps.some((s) => s.key === sp.step) ? (sp.step as StepKey) : "look";
   const canEdit = await mayOnBot(actor, "bots.edit", bot.id);
@@ -279,7 +279,10 @@ export default async function BotPage({
       </div>
     );
   } else if (step === "people") {
-    const people = await botPeople(bot.id);
+    const canManage = can(actor, "team.manage");
+    const people = (await botPeople(bot.id)).filter(
+      (person) => canManage || (person.onBot && person.status === "active"),
+    );
     // Once Slack is connected: whether each person on the bot is in Slack under their email.
     const found = slackConfigured()
       ? await slackMatches(
@@ -291,7 +294,7 @@ export default async function BotPage({
         botId={bot.id}
         botName={bot.name}
         people={people}
-        canManage={can(actor, "team.manage")}
+        canManage={canManage}
         routes={bot.routes}
         canRoute={canEdit}
         slack={found ? { chosen: bot.slackPeople, found } : null}

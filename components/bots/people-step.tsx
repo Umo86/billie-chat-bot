@@ -112,15 +112,14 @@ export function PeopleStep({
             );
           })}
         </ul>
-        {!others.length ? (
-          <p className="text-sm text-muted-foreground">
-            No editors or agents yet. Invite them in{" "}
-            <Link href="/settings?tab=team" className="font-semibold text-primary">
-              Settings → Team
-            </Link>
-            .
-          </p>
-        ) : null}
+        {canManage && (
+          <Link
+            href={"/settings?tab=team&bot=" + botId + "#add-user"}
+            className="self-start font-semibold text-primary hover:underline"
+          >
+            + Add user to this bot
+          </Link>
+        )}
         {admins.length ? (
           <p className="text-sm text-muted-foreground">
             Always on it, as admins: {admins.map((a) => a.name || a.email).join(", ")}.

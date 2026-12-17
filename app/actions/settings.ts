@@ -1,5 +1,6 @@
 "use server";
 
+import { assignMemberBots } from "@/lib/bots/people";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { runAction } from "@/lib/actions/run";
@@ -116,6 +117,24 @@ export async function saveSettingsAction(input: unknown) {
       revalidatePath("/settings");
     },
     "Saved.",
+  );
+}
+
+export async function assignMemberBotsAction(input: unknown) {
+  return runAction(
+    "team.manage",
+    z.object({
+      userId: z.uuid(),
+      botIds: z.array(z.uuid()).max(200),
+      previous: z.array(z.uuid()).max(200),
+    }),
+    input,
+    async (actor, d) => {
+      await assignMemberBots(actor, d.userId, d.botIds, d.previous);
+      revalidatePath("/settings");
+      revalidatePath("/bots/[id]", "page");
+    },
+    "Bot access updated.",
   );
 }
 

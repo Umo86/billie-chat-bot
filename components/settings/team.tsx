@@ -9,6 +9,7 @@ import { Field, Input, Select } from "@/components/ui/form";
 import { CopyButton } from "@/components/ui/copy-button";
 import { useRunner } from "@/components/ui/use-runner";
 import {
+  assignMemberBotsAction,
   changeRoleAction,
   inviteAction,
   revokeInviteAction,
@@ -18,11 +19,13 @@ import {
 import { ROLE_HELP, roleWorksOnEveryBot, type Role } from "@/lib/authz";
 
 export function Team({
+  initialBot,
   me,
   members,
   invitations,
   bots,
 }: {
+  initialBot?: string;
   me: string;
   members: {
     id: string;
@@ -34,15 +37,15 @@ export function Team({
     /** Works on every bot (admins). */
     everyBot: boolean;
     /** The bots they work on, by name. */
-    bots: string[];
+    assigned: { id: string; name: string }[];
   }[];
   invitations: { id: string; email: string; name: string; role: Role; expiresAt: string }[];
   bots: { id: string; name: string }[];
 }) {
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
-  const [role, setRole] = useState<Role>("agent");
-  const [botIds, setBotIds] = useState<string[]>([]);
+  const [role, setRole] = useState<Role>(initialBot ? "editor" : "agent");
+  const [botIds, setBotIds] = useState<string[]>(initialBot ? [initialBot] : []);
   const [link, setLink] = useState<{ link: string; emailed: boolean } | null>(null);
   const invite = useRunner();
   const act = useRunner();
@@ -52,17 +55,26 @@ export function Team({
   return (
     <div className="flex flex-col gap-4">
       <Panel className="flex flex-col gap-3">
-        <h2 className="text-[1.05rem]">Invite someone</h2>
+        <h2 id="add-user" className="scroll-mt-4 text-[1.05rem]">
+          Add user
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Choose Editor to let someone manage bots. Agents handle conversations. Admins have full
+          access.
+        </p>
         <form
-          className="grid grid-cols-1 items-end gap-3 md:grid-cols-[1fr_1fr_160px_auto]"
+          id="invite-user"
+          className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_160px]"
           onSubmit={(e) => {
             e.preventDefault();
+            setLink(null);
             invite.run(() => inviteAction({ email, name, role, botIds: pickBots ? botIds : [] }), {
               done: (d) => {
                 if (!d) return;
                 setLink(d);
                 setEmail("");
                 setName("");
+                setRole("agent");
                 setBotIds([]);
                 toast.success(
                   d.emailed ? "Invitation emailed." : "Invitation ready. Copy the link below.",
@@ -95,9 +107,6 @@ export function Team({
               <option value="admin">Admin</option>
             </Select>
           </Field>
-          <Button type="submit" variant="primary" disabled={invite.pending}>
-            <UserPlus /> Invite
-          </Button>
         </form>
         <p className="text-sm text-muted-foreground">{ROLE_HELP[role]}</p>
         {pickBots && bots.length ? (
@@ -125,18 +134,28 @@ export function Team({
               })}
             </div>
             <p className="text-sm text-muted-foreground">
-              They see only these bots&apos; chats, requests and emails. You can change this on each
-              bot&apos;s People step.
+              You can change these assignments under Team members after they join.
             </p>
           </fieldset>
         ) : null}
+        <Button
+          className="self-start"
+          type="submit"
+          form="invite-user"
+          variant="primary"
+          disabled={invite.pending}
+        >
+          <UserPlus /> {invite.pending ? "Inviting…" : "Invite"}
+        </Button>
         {link ? (
           <Note tone="good">
             <p className="font-semibold">
               {link.emailed
                 ? "We've emailed them this link."
-                : "Email isn't set up, so send them this link yourself."}{" "}
+                : "Share this private link only with the invited person at their email address."}{" "}
               It works once, for 7 days.
+              {/^https?:\/\/(localhost|127\.0\.0\.1)(:|\/)/.test(link.link) &&
+                " This preview link works only on this computer. Wait for deployment before inviting colleagues."}
             </p>
             <p id="invite-link" className="mt-1 break-all font-mono text-[0.85rem]">
               {link.link}
@@ -152,7 +171,7 @@ export function Team({
       </Panel>
 
       <Panel className="p-0 sm:p-0">
-        <h2 className="px-4 pt-4 text-[1.05rem] sm:px-5">Team</h2>
+        <h2 className="px-4 pt-4 text-[1.05rem] sm:px-5">Team members</h2>
         <ul className="mt-2 divide-y divide-border" aria-label="Team members">
           {members.map((m) => (
             <li
@@ -171,9 +190,9 @@ export function Team({
                 <p className="text-sm text-muted-foreground" data-testid="member-bots">
                   {m.everyBot
                     ? "Works on every bot"
-                    : m.bots.length
-                      ? `Works on ${m.bots.join(", ")}`
-                      : "Not on any bot yet: add them on a bot's People step"}
+                    : m.assigned.length
+                      ? `Works on ${m.assigned.map((b) => b.name).join(", ")}`
+                      : "No bots assigned"}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -207,6 +226,15 @@ export function Team({
                   </Button>
                 ) : null}
               </div>
+              {!m.everyBot && m.status === "active" && bots.length > 0 && (
+                <Assignment
+                  key={JSON.stringify(m.assigned)}
+                  userId={m.id}
+                  name={m.name}
+                  bots={bots}
+                  previous={m.assigned.map((b) => b.id)}
+                />
+              )}
             </li>
           ))}
         </ul>
@@ -231,7 +259,9 @@ export function Team({
                   size="sm"
                   variant="ghost"
                   disabled={act.pending}
-                  onClick={() => act.run(() => revokeInviteAction({ id: i.id }))}
+                  onClick={() =>
+                    act.run(() => revokeInviteAction({ id: i.id }), { done: () => setLink(null) })
+                  }
                 >
                   Cancel invitation
                 </Button>
@@ -241,5 +271,77 @@ export function Team({
         </Panel>
       ) : null}
     </div>
+  );
+}
+
+function Assignment({
+  userId,
+  name,
+  bots,
+  previous,
+}: {
+  userId: string;
+  name: string;
+  bots: { id: string; name: string }[];
+  previous: string[];
+}) {
+  const [editing, setEditing] = useState(false);
+  const [selected, setSelected] = useState(previous);
+  const { run, pending } = useRunner();
+  if (!editing)
+    return (
+      <Button size="sm" onClick={() => setEditing(true)}>
+        Assign bots
+      </Button>
+    );
+  return (
+    <fieldset className="basis-full rounded-xl border bg-muted/40 p-4" disabled={pending}>
+      <legend className="px-1 text-sm font-semibold">Assign bots to {name}</legend>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {bots.map((b) => (
+          <label
+            key={b.id}
+            className="flex cursor-pointer items-center gap-2 rounded-lg border bg-card p-3 text-sm has-checked:border-primary has-checked:bg-accent"
+          >
+            <input
+              type="checkbox"
+              className="size-4 shrink-0 accent-primary"
+              checked={selected.includes(b.id)}
+              onChange={(e) =>
+                setSelected(
+                  e.target.checked ? [...selected, b.id] : selected.filter((id) => id !== b.id),
+                )
+              }
+            />
+            {b.name}
+          </label>
+        ))}
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <Button
+          size="sm"
+          variant="primary"
+          onClick={() =>
+            run(() => assignMemberBotsAction({ userId, previous, botIds: selected }), {
+              done: () => setEditing(false),
+            })
+          }
+        >
+          Save assignments
+        </Button>
+        <Button
+          size="sm"
+          onClick={() => {
+            setSelected(previous);
+            setEditing(false);
+          }}
+        >
+          Cancel
+        </Button>
+        <span className="text-sm text-muted-foreground">
+          {selected.length ? selected.length + " selected" : "No bot access"}
+        </span>
+      </div>
+    </fieldset>
   );
 }

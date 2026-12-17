@@ -1,6 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CheckCircle2, Code2, Pencil, Play, Plus } from "lucide-react";
+import {
+  Inbox,
+  Mail,
+  CircleHelp,
+  Users,
+  UserPlus,
+  CheckCircle2,
+  Code2,
+  Pencil,
+  Play,
+  Plus,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Chip, EmptyState, Note, PageHeader, Panel } from "@/components/ui/bits";
 import { BotAvatar } from "@/components/bots/bot-avatar";
@@ -30,13 +41,27 @@ export default async function HomePage({
   ]);
 
   const tiles = [
-    { n: counters.waiting, label: "Chats waiting for a person", href: "/inbox" },
-    { n: counters.emails, label: "Emails to check", href: "/emails" },
+    {
+      n: counters.waiting,
+      label: "Chats waiting",
+      icon: Inbox,
+      color: "bg-[#d6f5ea] text-[#125e4d]",
+      href: "/inbox",
+    },
+    {
+      n: counters.emails,
+      label: "Emails to check",
+      icon: Mail,
+      color: "bg-[#e6e4ff] text-[#564497]",
+      href: "/emails",
+    },
     ...(canBots
       ? [
           {
             n: counters.gaps,
-            label: "Questions Billie couldn't answer",
+            label: "Unanswered questions",
+            icon: CircleHelp,
+            color: "bg-[#ffefc1] text-[#7b4c01]",
             href: "/knowledge?tab=gaps",
           },
         ]
@@ -49,19 +74,27 @@ export default async function HomePage({
         title={canBots ? "Your bots" : `Hello, ${actor.name.split(" ")[0]}`}
         lede={
           canBots
-            ? worksOnEveryBot(actor)
-              ? "Each bot answers from its own knowledge. Open one to edit it, test it or put it live."
-              : "The bots you work on. Each answers from its own knowledge. Open one to edit it, test it or put it live."
+            ? "Manage your chatbots and see what needs attention."
             : "Chats, requests and emails for your bots that need a person are waiting in the Inbox, Requests and Emails."
         }
         actions={
-          can(actor, "bots.edit") ? (
-            <Button asChild variant="primary">
-              <Link href="/bots/new">
-                <Plus /> New bot
-              </Link>
-            </Button>
-          ) : null
+          <>
+            {can(actor, "team.manage") && (
+              <Button asChild>
+                <Link href="/settings?tab=team#add-user">
+                  <UserPlus />
+                  Add user
+                </Link>
+              </Button>
+            )}
+            {can(actor, "bots.edit") ? (
+              <Button asChild variant="primary">
+                <Link href="/bots/new">
+                  <Plus /> New bot
+                </Link>
+              </Button>
+            ) : null}
+          </>
         }
       />
       {params.denied ? (
@@ -71,7 +104,7 @@ export default async function HomePage({
       ) : null}
       {params.welcome ? (
         <Note tone="good">
-          You&apos;re set up. Start by creating your first bot, then invite the team in Settings.
+          You&apos;re set up. Invite people from Team and choose which bots they can manage.
         </Note>
       ) : null}
 
@@ -94,30 +127,46 @@ export default async function HomePage({
         </Note>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div
+        className={
+          canBots ? "grid min-[520px]:grid-cols-3 gap-3" : "grid min-[450px]:grid-cols-2 gap-3"
+        }
+      >
         {tiles.map((t) => (
           <Link
             key={t.label}
             href={t.href}
-            className="flex items-center gap-4 rounded-[14px] border border-border bg-card px-5 py-4 hover:border-primary/50"
+            className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 transition-shadow hover:shadow-md min-[520px]:flex-wrap"
           >
+            <span className={"grid size-10 place-items-center rounded-xl " + t.color}>
+              <t.icon size={20} aria-hidden />
+            </span>
             <span className="font-[family-name:var(--font-display)] text-[1.75rem] font-extrabold tabular-nums">
               {t.n}
             </span>
-            <span className="font-semibold">{t.label}</span>
+            <span className="text-sm font-semibold">{t.label}</span>
           </Link>
         ))}
       </div>
 
       {canBots ? (
         bots.length ? (
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
             {bots.map((b) => (
-              <Panel key={b.id} className="flex flex-col gap-4" data-testid="bot-card">
-                <div className="flex items-start gap-3">
+              <Panel
+                key={b.id}
+                className="flex flex-col gap-4 overflow-hidden rounded-2xl shadow-sm"
+                data-testid="bot-card"
+              >
+                <div
+                  className={
+                    "bot-summary flex md:min-h-28 items-start gap-3 -mx-4 -mt-4 p-4 sm:-mx-5 sm:-mt-5 sm:p-5 " +
+                    (b.status === "live" ? "bot-live" : "bot-draft")
+                  }
+                >
                   <BotAvatar name={b.name} color={b.color} avatarUrl={b.avatarUrl} size={46} />
                   <div className="min-w-0">
-                    <h2 className="truncate">{b.name}</h2>
+                    <h2 className="text-[1.1rem] [overflow-wrap:anywhere]">{b.name}</h2>
                     <div className="mt-1 flex flex-wrap items-center gap-1.5">
                       <Chip tone={b.status === "live" ? "good" : "neutral"}>
                         {b.status === "live" ? "Live" : "Draft"}
@@ -129,11 +178,20 @@ export default async function HomePage({
                     </div>
                   </div>
                 </div>
-                <dl className="grid grid-cols-3 gap-2 border-t border-border pt-3">
+                {can(actor, "team.manage") && (
+                  <Link
+                    href={"/bots/" + b.id + "?step=people"}
+                    className="inline-flex items-center gap-2 self-start text-sm font-semibold text-primary hover:underline"
+                  >
+                    <Users size={16} />
+                    Manage access
+                  </Link>
+                )}
+                <dl className="mt-auto grid grid-cols-3 gap-2 border-y border-border py-3">
                   {[
-                    [b.chats7d, "chats, last 7 days"],
-                    [b.handed7d, "passed to the team"],
-                    [b.passages, "passages of knowledge"],
+                    [b.chats7d, "Chats · 7 days"],
+                    [b.handed7d, "Handovers · 7 days"],
+                    [b.passages, "Passages"],
                   ].map(([n, l]) => (
                     <div key={String(l)}>
                       <dt className="sr-only">{l}</dt>
@@ -149,7 +207,7 @@ export default async function HomePage({
                     ? `Last test: ${b.lastTestRun.passed} of ${b.lastTestRun.total} passed, ${timeAgo(b.lastTestRun.at)}.`
                     : "Not tested yet."}
                 </p>
-                <div className="flex flex-wrap gap-2">
+                <div className="grid grid-cols-2 gap-2 min-[480px]:grid-cols-4 md:grid-cols-2 xl:grid-cols-4">
                   <Button asChild size="sm">
                     <Link href={`/bots/${b.id}`}>
                       <Pencil /> Edit

@@ -4,7 +4,13 @@ import { db, type DbOrTx } from "@/lib/db/client";
 import { botMembers, bots, users } from "@/lib/db/schema";
 import { writeAudit } from "@/lib/audit";
 import { UserError } from "@/lib/errors";
-import { EVERY_BOT_ROLES, roleWorksOnEveryBot, type Actor, type Role } from "@/lib/authz";
+import {
+  assertCan,
+  EVERY_BOT_ROLES,
+  roleWorksOnEveryBot,
+  type Actor,
+  type Role,
+} from "@/lib/authz";
 
 /**
  * Who works on each bot. Admins choose, on the bot's People step; admins
@@ -53,6 +59,7 @@ export async function addToBot(tx: DbOrTx, botId: string, userId: string, by: st
 
 /** Sets who works on a bot (editors and agents; admins are always on it). */
 export async function setBotPeople(actor: Actor, botId: string, userIds: string[]): Promise<void> {
+  assertCan(actor, "team.manage");
   const wanted = [...new Set(userIds)];
   await db.transaction(async (tx) => {
     const bot = await tx.query.bots.findFirst({
@@ -100,6 +107,56 @@ export async function setBotPeople(actor: Actor, botId: string, userIds: string[
       summary: `Changed who works on "${bot.name}": ${valid.length} ${valid.length === 1 ? "person" : "people"} (${added} added, ${removed} taken off)`,
       before: { people: before },
       after: { people: valid },
+    });
+  });
+}
+
+/** Change just one member's assignments, without replacing other people's access. */
+export async function assignMemberBots(
+  actor: Actor,
+  userId: string,
+  botIds: string[],
+  previous: string[],
+) {
+  assertCan(actor, "team.manage");
+  const wanted = [...new Set(botIds)];
+  await db.transaction(async (tx) => {
+    const [member] = await tx.select().from(users).where(eq(users.id, userId)).for("update");
+    if (!member || member.status !== "active" || roleWorksOnEveryBot(member.role))
+      throw new UserError("Choose an active editor or agent.");
+    const before = (
+      await tx
+        .select({ id: botMembers.botId })
+        .from(botMembers)
+        .innerJoin(bots, eq(bots.id, botMembers.botId))
+        .where(and(eq(botMembers.userId, userId), isNull(bots.deletedAt)))
+    ).map((b) => b.id);
+    if (previous.length !== before.length || before.some((id) => !previous.includes(id)))
+      throw new UserError("Assignments changed. Refresh the page before saving.");
+    const added = wanted.filter((id) => !before.includes(id));
+    const removed = before.filter((id) => !wanted.includes(id));
+    if (!added.length && !removed.length) return;
+    if (added.length) {
+      const found = await tx
+        .select({ id: bots.id })
+        .from(bots)
+        .where(and(inArray(bots.id, added), isNull(bots.deletedAt)));
+      if (found.length !== added.length)
+        throw new UserError("A bot is no longer available. Refresh the page.");
+      for (const id of added) await addToBot(tx, id, userId, actor.id);
+    }
+    if (removed.length)
+      await tx
+        .delete(botMembers)
+        .where(and(eq(botMembers.userId, userId), inArray(botMembers.botId, removed)));
+    await writeAudit(tx, {
+      actorUserId: actor.id,
+      entityType: "user",
+      entityId: userId,
+      action: "update",
+      summary: "Changed bot assignments for " + member.fullName,
+      before: { bots: before },
+      after: { bots: wanted },
     });
   });
 }

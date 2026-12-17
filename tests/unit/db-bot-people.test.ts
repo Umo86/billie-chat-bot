@@ -14,7 +14,7 @@ import {
   sources,
 } from "@/lib/db/schema";
 import { createBot } from "@/lib/bots/service";
-import { botPeople, setBotPeople } from "@/lib/bots/people";
+import { assignMemberBots, botPeople, setBotPeople } from "@/lib/bots/people";
 import { assertOnBotOf, botScope, botView, myBotIds, NotOnBotError } from "@/lib/auth/bots";
 import { inboxCounts, inboxList } from "@/lib/conversations/inbox";
 import { requestList, updateRequest } from "@/lib/requests/service";
@@ -71,6 +71,25 @@ async function waitingWork(botId: string) {
 }
 
 describe.skipIf(!hasDb)("people on each bot (Postgres)", () => {
+  it("lets only admins assign and remove bots per person and refuses stale edits", async () => {
+    const admin = await makeUser("admin"),
+      editor = await makeUser("editor"),
+      agent = await makeUser("agent");
+    const a = (await makeBot()).bot.id,
+      b = (await makeBot()).bot.id;
+    for (const actor of [editor, agent])
+      await expect(assignMemberBots(actor, editor.id, [a], [])).rejects.toThrow();
+    await expect(assignMemberBots(admin, admin.id, [a], [])).rejects.toThrow();
+    await assignMemberBots(admin, editor.id, [a, b], []);
+    await assignMemberBots(admin, agent.id, [a], []);
+    await expect(assignMemberBots(admin, editor.id, [], [a])).rejects.toThrow();
+    await expect(assignMemberBots(admin, editor.id, [randomUUID()], [a, b])).rejects.toThrow();
+    await assignMemberBots(admin, editor.id, [b], [a, b]);
+    expect(await myBotIds(editor)).toEqual([b]);
+    expect(await myBotIds(agent)).toEqual([a]);
+    await assignMemberBots(admin, editor.id, [], [b]);
+    expect(await myBotIds(editor)).toEqual([]);
+  });
   it("puts whoever makes a bot on it; admins work on every bot", async () => {
     const editor = await makeUser("editor");
     const otherEditor = await makeUser("editor");
