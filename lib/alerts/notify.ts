@@ -137,9 +137,12 @@ export async function notifyHandover(
   if (!bot || bot.deletedAt || conv.channel === "try") return;
   if (routed) await assignByRoute(conv.id, routed);
   else if (!conv.assignedTo) {
-    const members = (await peopleOnBot(conv.botId)).filter((p) => p.role !== "admin");
-    if (members.length === 1)
-      await assignByRoute(conv.id, { ...members[0], userId: members[0].id, topic: "bot support" });
+    const active = await peopleOnBot(conv.botId);
+    const members = active.filter((p) => p.role !== "admin");
+    const owner =
+      active.find((p) => p.id === bot.rules.supportAlerts?.ownerId) ??
+      (members.length === 1 ? members[0] : null);
+    if (owner) await assignByRoute(conv.id, { ...owner, userId: owner.id, topic: "bot support" });
   }
   // Queue before third-party chat transports. Resolve recipients again when sending.
   if (await emailReady())
@@ -233,7 +236,7 @@ export async function sendAlertEmail(
   const targets = owner ? [owner] : members.length ? members : active;
   const additional = await alertTo();
   const to = new Set(
-    [...targets.map((p) => p.email), ...additional]
+    [...targets.map((p) => p.email), ...additional, ...(bot.rules.supportAlerts?.emails ?? [])]
       .map((s) => s.trim().toLowerCase())
       .filter(Boolean),
   );

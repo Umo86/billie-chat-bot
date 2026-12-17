@@ -43,6 +43,7 @@ import { mayOnBot } from "@/lib/auth/bots";
 import { botPeople } from "@/lib/bots/people";
 import { slackMatches } from "@/lib/bots/slack-people";
 import { slackConfigured } from "@/lib/channels/slack";
+import { SupportAlerts } from "@/components/bots/support-alerts";
 import { PeopleStep } from "@/components/bots/people-step";
 import { can } from "@/lib/authz";
 import { botById } from "@/lib/bots/load";
@@ -291,15 +292,23 @@ export default async function BotPage({
         )
       : null;
     body = (
-      <PeopleStep
-        botId={bot.id}
-        botName={bot.name}
-        people={people}
-        canManage={canManage}
-        routes={bot.routes}
-        canRoute={canEdit}
-        slack={found ? { chosen: bot.slackPeople, found } : null}
-      />
+      <div className="grid gap-4">
+        <SupportAlerts
+          botId={bot.id}
+          botName={bot.name}
+          initial={bot.rules.supportAlerts}
+          people={canManage ? people.filter((p) => p.status === "active" && p.onBot) : undefined}
+        />
+        <PeopleStep
+          botId={bot.id}
+          botName={bot.name}
+          people={people}
+          canManage={canManage}
+          routes={bot.routes}
+          canRoute={canEdit}
+          slack={found ? { chosen: bot.slackPeople, found } : null}
+        />
+      </div>
     );
   } else if (step === "email") {
     const canManage = can(actor, "settings.manage");

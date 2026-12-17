@@ -7,6 +7,7 @@ import { TabsNav } from "@/components/ui/tabs-nav";
 import { AutoRefresh } from "@/components/ui/auto-refresh";
 import { Availability } from "@/components/inbox/availability";
 import { slackConfigured } from "@/lib/channels/slack";
+import { SupportAlerts } from "@/components/bots/support-alerts";
 import { ConversationView } from "@/components/inbox/conversation-view";
 import { requireActor } from "@/lib/auth/actor";
 import { botView, mayOnBot, myBots } from "@/lib/auth/bots";
@@ -230,6 +231,15 @@ export default async function InboxPage({
                   <ArrowLeft className="size-4" aria-hidden /> All chats
                 </Link>
               ) : null}
+              {detail.bot && (
+                <SupportAlerts
+                  compact
+                  key={detail.bot.id}
+                  botId={detail.bot.id}
+                  botName={detail.bot.name}
+                  initial={detail.bot.rules.supportAlerts}
+                />
+              )}
               <ConversationView
                 key={detail.conversation.id}
                 id={detail.conversation.id}

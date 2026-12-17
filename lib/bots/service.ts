@@ -175,6 +175,7 @@ export async function updateBot(actor: Actor, id: string, patch: BotPatch): Prom
         values.exhibitorsOnly = false;
       }
     }
+    if (values.rules) values.rules = { ...values.rules, supportAlerts: before.rules.supportAlerts };
     const [bot] = await tx
       .update(bots)
       .set(values)

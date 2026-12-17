@@ -26,6 +26,7 @@ import { BAR_LEAD_MAX, BAR_TOPIC_MAX, BAR_TOPICS_MAX, cleanTopics } from "@/lib/
 import { validTime } from "@/lib/conversations/hours";
 import { UserError } from "@/lib/errors";
 import { assertOnBot } from "@/lib/auth/bots";
+import { saveSupportAlerts } from "@/lib/bots/support-alerts";
 import { setBotPeople } from "@/lib/bots/people";
 import { setSlackPeople } from "@/lib/bots/slack-people";
 import { copyBot, markDatesChecked } from "@/lib/bots/copy";
@@ -363,6 +364,23 @@ export async function testAskAction(input: unknown) {
 }
 
 /** Who works on a bot (admins only; admins work on every bot). */
+export async function saveSupportAlertsAction(input: unknown) {
+  return runAction(
+    "inbox.reply",
+    z.object({
+      botId: z.uuid(),
+      emails: z.string().max(6000),
+      ownerId: z.uuid().nullable().optional(),
+    }),
+    input,
+    async (actor, d) => {
+      await saveSupportAlerts(actor, d.botId, d.emails, d.ownerId);
+      refresh(d.botId);
+      revalidatePath("/inbox");
+    },
+    "Email alerts saved.",
+  );
+}
 export async function setBotPeopleAction(input: unknown) {
   return runAction(
     "team.manage",

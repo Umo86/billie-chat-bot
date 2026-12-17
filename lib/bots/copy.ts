@@ -74,7 +74,7 @@ export async function copyBot(
         personalAnswers: from.personalAnswers,
         exhibitorsOnly: from.exhibitorsOnly,
         status: "draft",
-        rules: from.rules,
+        rules: { ...from.rules, supportAlerts: undefined },
         tests: from.tests,
         requestTypes: from.requestTypes,
         copiedFromId: from.id,

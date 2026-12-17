@@ -113,7 +113,7 @@ export async function conversationDetail(id: string) {
   if (!conv) return null;
   const bot = await db.query.bots.findFirst({
     where: eq(bots.id, conv.botId),
-    columns: { id: true, name: true, color: true, avatarUrl: true, slug: true },
+    columns: { id: true, name: true, color: true, avatarUrl: true, slug: true, rules: true },
   });
   const rows = await db
     .select()

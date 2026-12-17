@@ -7,6 +7,7 @@
 export type ContactField = "name" | "company" | "stand" | "email" | "phone";
 
 export type BotRules = {
+  supportAlerts?: { ownerId: string | null; emails: string[] };
   /** Topics Billie never answers itself; they go straight to the team. */
   alwaysHuman: string[];
   /** Days 0 (Sun) … 6 (Sat) and opening times in UK time, e.g. "09:00". */
