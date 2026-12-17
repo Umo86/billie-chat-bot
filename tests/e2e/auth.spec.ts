@@ -11,6 +11,7 @@ test.describe.configure({ mode: "serial" });
 
 test("first run: set up the admin account", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("link", { name: "Staff sign in" }).click();
   await expect(page).toHaveURL(/\/setup$/);
   await page.getByLabel("Your name").fill(ADMIN.name);
   await page.getByLabel("Work email").fill(ADMIN.email);
@@ -47,6 +48,12 @@ test("sign out, a wrong password, then signing back in", async ({ page }) => {
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.goto("/");
+  await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Try a sample chat" }).click();
+  await page.getByRole("button", { name: "How do I book a loading bay?" }).click();
+  await expect(page.getByText(/30-minute delivery slot/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("link", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
 });
 

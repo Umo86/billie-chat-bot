@@ -15,7 +15,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Chip, EmptyState, Note, PageHeader, Panel } from "@/components/ui/bits";
 import { BotAvatar } from "@/components/bots/bot-avatar";
-import { requireActor } from "@/lib/auth/actor";
+import { getActor } from "@/lib/auth/actor";
+import { Workspace } from "@/components/shell/workspace";
+import { Landing } from "@/components/home/landing";
 import { can, worksOnEveryBot } from "@/lib/authz";
 import { botCards, homeCounters } from "@/lib/bots/queries";
 import { BOT_TYPES } from "@/lib/bots/defaults";
@@ -23,6 +25,7 @@ import { myBotIds } from "@/lib/auth/bots";
 import { timeAgo } from "@/lib/time";
 import { remindersToCheck } from "@/lib/exhibitors/reminders";
 
+export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Home" };
 
 export default async function HomePage({
@@ -30,7 +33,8 @@ export default async function HomePage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
-  const actor = await requireActor();
+  const actor = await getActor();
+  if (!actor) return <Landing />;
   const params = await searchParams;
   const canBots = can(actor, "bots.view");
   const ids = await myBotIds(actor);
@@ -69,7 +73,7 @@ export default async function HomePage({
   ];
 
   return (
-    <>
+    <Workspace>
       <PageHeader
         title={canBots ? "Your bots" : `Hello, ${actor.name.split(" ")[0]}`}
         lede={
@@ -251,6 +255,6 @@ export default async function HomePage({
           </EmptyState>
         )
       ) : null}
-    </>
+    </Workspace>
   );
 }

@@ -93,6 +93,9 @@ export async function proxy(request: NextRequest) {
     const embed = EMBED.exec(path);
     return embed ? chatFrame(request, embed[1]) : NOT_FOUND();
   }
+  // The public homepage handles signed-out visitors itself. Preserve cookie
+  // refresh for Supabase without redirecting guests through Neon middleware.
+  if (path === "/" && authMode() !== "supabase") return NextResponse.next();
   if (STAFF_PAGE.test(path)) return staffSession(request);
   return NextResponse.next();
 }
