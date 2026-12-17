@@ -17,7 +17,8 @@ import {
 import { writeAudit } from "@/lib/audit";
 import { UserError } from "@/lib/errors";
 import type { Actor } from "@/lib/authz";
-import { appUrl, emailConfigured } from "@/lib/config";
+import { emailReady } from "@/lib/email/outlook";
+import { appUrl } from "@/lib/config";
 import { enqueue, PermanentJobError } from "@/lib/jobs/queue";
 import { kickJobs } from "@/lib/jobs/kick";
 import { AiError, structured } from "@/lib/ai/provider";
@@ -294,7 +295,7 @@ export async function batchDetail(batchId: string) {
     botName: row.botName,
     recipients,
     replyTo,
-    emailReady: emailConfigured(),
+    emailReady: await emailReady(),
     plan,
   };
 }
@@ -366,9 +367,9 @@ export async function sendReminders(
   batchId: string,
   input: { subject: string; body: string; leaveOut: string[] },
 ): Promise<{ queued: number; leftOut: number }> {
-  if (!emailConfigured())
+  if (!(await emailReady()))
     throw new UserError(
-      "Email sending isn't set up, so nothing can be sent yet. An admin adds RESEND_API_KEY and EMAIL_FROM.",
+      "Email sending isn't set up, so nothing can be sent yet. An admin connects an outgoing mailbox in Settings.",
     );
   const text = cleanText(input);
   const leave = new Set(input.leaveOut);
@@ -460,7 +461,7 @@ export async function discardReminders(actor: Actor, batchId: string): Promise<v
 
 /** Queues the ones that failed to send for another go. */
 export async function retryFailedReminders(actor: Actor, batchId: string): Promise<number> {
-  if (!emailConfigured()) throw new UserError("Email sending isn't set up.");
+  if (!(await emailReady())) throw new UserError("Email sending isn't set up.");
   const n = await db.transaction(async (tx) => {
     const [b] = await tx
       .select()

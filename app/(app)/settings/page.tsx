@@ -1,3 +1,5 @@
+import { brevoSelected, brevoConfigured, brevoSender, testBrevoSender } from "@/lib/email/brevo";
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CheckCircle2, CircleDashed } from "lucide-react";
@@ -31,12 +33,12 @@ import { botsByPerson } from "@/lib/bots/people";
 import { mailboxOverview } from "@/lib/emails/mailboxes";
 import { directLinkLabel } from "@/lib/alerts/direct";
 import { timeAgo } from "@/lib/time";
+import { emailReady, sender, outlookSetup, callback } from "@/lib/email/outlook";
 import {
   aiProvider,
   appUrl,
   blobConfigured,
   embeddingsProvider,
-  emailConfigured,
   microsoftConfigured,
   teamsConfigured,
   whatsappConfigured,
@@ -44,6 +46,17 @@ import {
 import { appDatabaseUrl, describeDatabase, isNeon } from "@/lib/db/urls";
 
 export const metadata: Metadata = { title: "Settings" };
+
+async function testSender() {
+  "use server";
+  await requireActor("settings.manage");
+  try {
+    await testBrevoSender();
+  } catch {
+    redirect("/settings?tab=connections&mail=failed");
+  }
+  redirect("/settings?tab=connections&mail=accepted");
+}
 
 type Tab = "general" | "team" | "privacy" | "connections" | "ai";
 
@@ -157,6 +170,7 @@ export default async function SettingsPage({
       getSettings(),
     ]);
     const microsoft = microsoftConfigured();
+    const outgoing = await emailReady();
     const rows: { name: string; ok: boolean; detail: string; vars?: string }[] = [
       {
         name: "Database",
@@ -211,12 +225,26 @@ export default async function SettingsPage({
         vars: dedicated ? "SUPABASE_SECRET_KEY" : "BLOB_READ_WRITE_TOKEN",
       },
       {
-        name: "Email out (Resend)",
-        ok: emailConfigured(),
-        detail: emailConfigured()
-          ? "Connected"
-          : "Invitations and alerts show links instead of emailing",
-        vars: "RESEND_API_KEY, EMAIL_FROM",
+        name: brevoSelected()
+          ? "Outgoing email (Brevo)"
+          : sender()
+            ? "Email out (Outlook)"
+            : "Outgoing email",
+        ok: outgoing,
+        detail: brevoSelected()
+          ? outgoing
+            ? "Live. Replies go to " + brevoSender()
+            : "Live email is off. Follow-ups stay in the dashboard."
+          : outgoing
+            ? sender()
+              ? "Connected to " + sender()
+              : "Connected through Resend"
+            : "Email is off. Use invitation links and follow up in the dashboard.",
+        vars: brevoSelected()
+          ? "BREVO_API_KEY, BREVO_SENDER, BREVO_LIVE"
+          : sender()
+            ? "OUTLOOK_CLIENT_ID, OUTLOOK_CLIENT_SECRET, OUTLOOK_SENDER"
+            : undefined,
       },
       {
         name: "Microsoft 365 (event mailboxes)",
@@ -274,6 +302,83 @@ export default async function SettingsPage({
     body = (
       <div className="flex flex-col gap-4">
         <Panel className="p-0 sm:p-0">
+          <section className="border-b border-border p-5">
+            {brevoSelected() || !sender() ? (
+              <>
+                <h2 className="font-semibold">Brevo email</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {brevoConfigured()
+                    ? "Send a test only to " +
+                      brevoSender() +
+                      ". Check the inbox and junk folder. Brevo may change the visible sender address."
+                    : "Add BREVO_API_KEY and BREVO_SENDER in Vercel to test delivery. Leave BREVO_LIVE off until you confirm receipt."}
+                </p>
+                {brevoConfigured() && (
+                  <form action={testSender}>
+                    <button className="mt-3 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
+                      Send test email
+                    </button>
+                  </form>
+                )}
+                {sp.mail === "accepted" && (
+                  <p role="status">
+                    Brevo accepted the test. Check the mailbox to confirm delivery.
+                  </p>
+                )}
+                {sp.mail === "failed" && (
+                  <p role="alert">
+                    Delivery could not be confirmed. Check Brevo’s transactional logs and sender
+                    settings.
+                  </p>
+                )}
+              </>
+            ) : (
+              <>
+                <h2 className="font-semibold">Outlook sender</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Send invitations, alerts and replies from one personal Outlook mailbox. Billie
+                  only checks the account address and sends email.
+                </p>
+                {sp.outlook === "failed" && (
+                  <p role="alert">
+                    Connection failed. Check the mailbox address and Microsoft permissions, then try
+                    again.
+                  </p>
+                )}
+                {outlookSetup() ? (
+                  <form action="/api/outlook" method="post" className="mt-3 flex flex-wrap gap-3">
+                    <button
+                      className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
+                      name="action"
+                      value="connect"
+                    >
+                      {outgoing ? "Reconnect" : "Connect"} {sender()}
+                    </button>
+                    {outgoing && (
+                      <button className="text-sm underline" name="action" value="disconnect">
+                        Disconnect
+                      </button>
+                    )}
+                  </form>
+                ) : (
+                  <details className="mt-3 text-sm">
+                    <summary className="cursor-pointer font-medium">
+                      Set up Microsoft sign-in
+                    </summary>
+                    <p className="mt-2">
+                      Register a Microsoft Entra web app for personal accounts with delegated
+                      Mail.Send and User.Read permissions. Use this redirect address.
+                    </p>
+                    <code className="block break-all my-2">{callback()}</code>
+                    <p>
+                      Set OUTLOOK_SENDER, OUTLOOK_CLIENT_ID and OUTLOOK_CLIENT_SECRET in Vercel
+                      after installing the private Outlook table. Redeploy, then connect here.
+                    </p>
+                  </details>
+                )}
+              </>
+            )}
+          </section>
           <ul className="divide-y divide-border" aria-label="Connections">
             {rows.map((r) => (
               <li key={r.name} className="flex flex-wrap items-start gap-3 px-4 py-3 sm:px-5">

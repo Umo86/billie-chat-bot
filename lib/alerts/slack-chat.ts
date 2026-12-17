@@ -2,7 +2,8 @@ import "server-only";
 import { and, asc, desc, eq, gte, isNotNull, ne, or } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { bots, conversations, messages, slackThreads, users } from "@/lib/db/schema";
-import { appUrl, emailConfigured } from "@/lib/config";
+import { emailReady } from "@/lib/email/outlook";
+import { appUrl } from "@/lib/config";
 import { getSettings } from "@/lib/settings";
 import { can, type Actor } from "@/lib/authz";
 import { mayOnBot } from "@/lib/auth/bots";
@@ -193,12 +194,12 @@ const titleOf = (h: SlackHandover) =>
     ? `${h.botName}: someone is waiting for a person`
     : `${h.botName}: a question needs a reply`;
 
-function handoverBlocks(
+async function handoverBlocks(
   h: SlackHandover,
   conversationId: string,
   chat: { channel: string; so: string },
   mentionIds: string[],
-): { text: string; blocks: SlackBlock[] } {
+): Promise<{ text: string; blocks: SlackBlock[] }> {
   const title = titleOf(h);
   const who = whoLine(h.contact);
   const blocks: SlackBlock[] = [block.header(title)];
@@ -218,7 +219,7 @@ function handoverBlocks(
     block.note(
       h.kind === "live"
         ? `Reply in this thread to answer them: they see your first name. ${TEAM_ONLY_LINE}`
-        : `${ticketReplyLine({ channel: chat.channel, email: h.contact.email }, emailConfigured())} ${TEAM_ONLY_LINE}`,
+        : `${ticketReplyLine({ channel: chat.channel, email: h.contact.email }, await emailReady())} ${TEAM_ONLY_LINE}`,
     ),
   );
   blocks.push(
@@ -323,7 +324,12 @@ export async function postHandoverToSlack(
       .orderBy(desc(slackThreads.createdAt))
       .limit(1);
     if (live) {
-      const { text, blocks } = handoverBlocks(h, conversationId, { ...chat, so: "" }, mentionIds);
+      const { text, blocks } = await handoverBlocks(
+        h,
+        conversationId,
+        { ...chat, so: "" },
+        mentionIds,
+      );
       await postMessage({ channel, text, blocks, threadTs: live.ts, broadcast: true });
       await db
         .update(slackThreads)
@@ -332,7 +338,7 @@ export async function postHandoverToSlack(
       return true;
     }
   }
-  const { text, blocks } = handoverBlocks(h, conversationId, { ...chat, so }, mentionIds);
+  const { text, blocks } = await handoverBlocks(h, conversationId, { ...chat, so }, mentionIds);
   const posted = await postMessage({ channel, text, blocks });
   await db
     .insert(slackThreads)

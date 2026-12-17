@@ -28,7 +28,8 @@ import type {
 } from "@/lib/types";
 import { stoppedLine, SUSPICIOUS_LIMIT } from "@/lib/chat/safety";
 import { queueLead } from "@/lib/crm/leads";
-import { appUrl, emailConfigured, manualMode } from "@/lib/config";
+import { emailReady } from "@/lib/email/outlook";
+import { appUrl, manualMode } from "@/lib/config";
 import { offerFor, requestRef } from "@/lib/requests/rules";
 import {
   afterAnswer,
@@ -713,7 +714,7 @@ export async function submitRequest(
       role: "system",
       text: [
         `Thanks${name ? `, ${name}` : ""}. Your request ${requestRef(req.ref)} (${type.name}) is with the team.`,
-        emailConfigured() ? "You'll get an email when it changes." : "",
+        (await emailReady()) ? "You'll get an email when it changes." : "",
         `Follow it here: ${appUrl()}/r/${trackToken}`,
       ]
         .filter(Boolean)
@@ -942,11 +943,12 @@ export async function staffReply(
   if (body.length > 4000) throw new ChatError("invalid", "Keep replies under 4,000 characters.");
   const { row, followUp, via } = await db.transaction(async (tx) => {
     const c = await lock(tx, conversationId);
+    const ready = await emailReady();
     const viaOf = (status: ConversationStatus): "chat" | "whatsapp" | "email" => {
       if (c.channel === "whatsapp") return "whatsapp";
       const contact = c.contact as ContactDetails;
       return (c.channel === "web" || c.channel === "hosted") &&
-        emailConfigured() &&
+        ready &&
         Boolean(contact.email) &&
         ["ticket", "replied"].includes(status)
         ? "email"
@@ -1101,7 +1103,7 @@ export async function expireWaiting(now = new Date()): Promise<number> {
             text: ticket
               ? `Nobody answered within ${WAIT_MINUTES} minutes, so Billie made it a ticket. ${ticketReplyLine(
                   { channel: c.channel, email: (c.contact as ContactDetails).email },
-                  emailConfigured(),
+                  await emailReady(),
                 )}`
               : `Nobody answered within ${WAIT_MINUTES} minutes, so Billie is asking for their details.`,
           },

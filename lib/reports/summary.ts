@@ -1,5 +1,6 @@
 import "server-only";
-import { appUrl, emailConfigured } from "@/lib/config";
+import { emailReady } from "@/lib/email/outlook";
+import { appUrl } from "@/lib/config";
 import { getSettings } from "@/lib/settings";
 import { sendEmail } from "@/lib/email/send";
 import { kpis, topQuestions } from "./queries";
@@ -32,7 +33,7 @@ export function summaryText(input: {
 export async function sendWeeklySummary(now = new Date()): Promise<boolean> {
   const s = await getSettings();
   const to = s.alertEmails.split(/[,;\s]+/).filter((x) => x.includes("@"));
-  if (!s.weeklySummary || !to.length || !emailConfigured()) return false;
+  if (!s.weeklySummary || !to.length || !(await emailReady())) return false;
   const since = new Date(now.getTime() - 7 * 86_400_000);
   const text = summaryText({
     k: await kpis(since),

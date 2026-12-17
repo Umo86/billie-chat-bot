@@ -109,7 +109,7 @@ export function ExhibitorsStep({
   const waiting = !list
     ? "Upload the exhibitor list first."
     : !emailReady && !manual
-      ? "Signing in needs email sending set up (an admin adds RESEND_API_KEY and EMAIL_FROM), or BluePrint connected below."
+      ? "Signing in needs email sending set up (an admin connects an outgoing mailbox in Settings), or BluePrint connected below."
       : null;
 
   return (
@@ -297,8 +297,8 @@ export function ExhibitorsStep({
           {on && !waiting && !emailReady ? (
             <>
               <Chip tone="good">On</Chip> Exhibitors are signed in from the exhibitor manual.
-              Signing in with a code needs email sending set up (an admin adds RESEND_API_KEY and
-              EMAIL_FROM).
+              Signing in with a code needs email sending set up (an admin connects an outgoing
+              mailbox in Settings).
             </>
           ) : on && !waiting ? (
             <>

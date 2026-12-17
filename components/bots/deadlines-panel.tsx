@@ -171,8 +171,8 @@ export function DeadlinesPanel({
       ) : null}
       {deadlines.length && !emailReady ? (
         <Note tone="warn">
-          Email sending isn&apos;t set up yet (an admin adds RESEND_API_KEY and EMAIL_FROM). Billie
-          can still write reminders, but they can&apos;t be sent.
+          Email sending isn&apos;t set up yet (an admin connects an outgoing mailbox in Settings).
+          Billie can still write reminders, but they can&apos;t be sent.
         </Note>
       ) : null}
 

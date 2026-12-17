@@ -1,11 +1,8 @@
 import "server-only";
-import { emailConfigured } from "@/lib/config";
+import { brevoSelected, sendBrevo } from "./brevo";
+import { emailReady, sender, sendOutlook } from "./outlook";
 
-/**
- * Sending email through Resend (handover alerts, replies to people who left
- * their details, the weekly summary). Retries with backoff; returns false
- * when email isn't set up, so callers can tell staff to send it themselves.
- */
+/** Shared outbound mail for staff and exhibitors. */
 export type OutgoingEmail = {
   to: string | string[];
   subject: string;
@@ -18,13 +15,15 @@ export type OutgoingEmail = {
 
 export class EmailNotConfigured extends Error {
   constructor() {
-    super("Email isn't set up (RESEND_API_KEY and EMAIL_FROM)");
+    super("Connect an outgoing mailbox in Settings.");
     this.name = "EmailNotConfigured";
   }
 }
 
 export async function sendEmail(email: OutgoingEmail): Promise<void> {
-  if (!emailConfigured()) throw new EmailNotConfigured();
+  if (!(await emailReady())) throw new EmailNotConfigured();
+  if (brevoSelected()) return sendBrevo(email);
+  if (sender()) return sendOutlook(email);
   const { Resend } = await import("resend");
   const resend = new Resend(process.env.RESEND_API_KEY);
   let last = "";

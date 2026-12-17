@@ -393,8 +393,8 @@ export function ReminderReview({
         <div className="flex flex-col gap-2">
           {!emailReady ? (
             <Note tone="warn">
-              Email sending isn&apos;t set up yet (an admin adds RESEND_API_KEY and EMAIL_FROM), so
-              these can&apos;t be sent. You can still change the email and save it.
+              Email sending isn&apos;t set up yet (an admin connects an outgoing mailbox in
+              Settings), so these can&apos;t be sent. You can still change the email and save it.
             </Note>
           ) : null}
           {confirm ? (

@@ -6,7 +6,8 @@ import { auditLog, bots, chatRequests, conversations, users } from "@/lib/db/sch
 import { writeAudit } from "@/lib/audit";
 import { enqueue, PermanentJobError } from "@/lib/jobs/queue";
 import { kickJobs } from "@/lib/jobs/kick";
-import { appUrl, emailConfigured } from "@/lib/config";
+import { emailReady } from "@/lib/email/outlook";
+import { appUrl } from "@/lib/config";
 import { UserError } from "@/lib/errors";
 import { postToTeam } from "@/lib/alerts/slack-chat";
 import { slackPeopleFor } from "@/lib/bots/slack-people";
@@ -305,7 +306,7 @@ async function changeRequest(
     // then (not from a test chat).
     const tell =
       (changes.status || changes.note !== undefined) && (r.contact as ContactDetails).email;
-    if (!tell || !emailConfigured()) return false;
+    if (!tell || !(await emailReady())) return false;
     if (r.conversationId) {
       const [chat] = await tx
         .select({ channel: conversations.channel })
@@ -453,7 +454,7 @@ export async function sendRequestUpdate(
   const r = await db.query.chatRequests.findFirst({ where: eq(chatRequests.id, requestId) });
   if (!r) throw new PermanentJobError("Request not found");
   const contact = r.contact as ContactDetails;
-  if (!contact.email || !emailConfigured()) return;
+  if (!contact.email || !(await emailReady())) return;
   const bot = await db.query.bots.findFirst({ where: eq(bots.id, r.botId) });
   const ref = requestRef(r.ref);
   const status = change.status ?? r.status;

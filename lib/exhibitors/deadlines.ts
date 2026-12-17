@@ -15,7 +15,7 @@ import {
 import { writeAudit } from "@/lib/audit";
 import { UserError } from "@/lib/errors";
 import type { Actor } from "@/lib/authz";
-import { emailConfigured } from "@/lib/config";
+import { emailReady } from "@/lib/email/outlook";
 import { enqueue } from "@/lib/jobs/queue";
 import { kickJobs } from "@/lib/jobs/kick";
 import { formatDate, londonDate } from "@/lib/time";
@@ -553,7 +553,7 @@ export async function startScheduledReminders(now = new Date()): Promise<number>
     });
     if (next === "first") {
       if (await startReminders(null, d.id)) started++;
-    } else if (next === "repeat" && emailConfigured()) {
+    } else if (next === "repeat" && (await emailReady())) {
       // Repeats are only worth making when they can be sent.
       if (await repeatReminders(d.id, plan, now)) started++;
     }

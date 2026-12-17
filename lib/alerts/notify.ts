@@ -3,7 +3,8 @@ import { and, eq, gte } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { bots, conversations, slackThreads } from "@/lib/db/schema";
 import { peopleOnBot } from "@/lib/auth/bots";
-import { appUrl, emailConfigured } from "@/lib/config";
+import { emailReady } from "@/lib/email/outlook";
+import { appUrl } from "@/lib/config";
 import { getSettings } from "@/lib/settings";
 import { REASON_LABEL, type HandoverReason } from "@/lib/conversations/handover";
 import type { ContactDetails } from "@/lib/types";
@@ -141,7 +142,7 @@ export async function notifyHandover(
       await assignByRoute(conv.id, { ...members[0], userId: members[0].id, topic: "bot support" });
   }
   // Queue before third-party chat transports. Resolve recipients again when sending.
-  if (emailConfigured())
+  if (await emailReady())
     await enqueue(
       "alert_email",
       { conversationId: conv.id, kind },
@@ -222,7 +223,7 @@ export async function sendAlertEmail(
   const conv = await db.query.conversations.findFirst({
     where: eq(conversations.id, conversationId),
   });
-  if (!conv || conv.channel === "try" || !stillNeeds(conv.status, kind) || !emailConfigured())
+  if (!conv || conv.channel === "try" || !stillNeeds(conv.status, kind) || !(await emailReady()))
     return;
   const { bot, alert, routed } = await alertFor(conv, kind);
   if (!bot || bot.deletedAt) return;

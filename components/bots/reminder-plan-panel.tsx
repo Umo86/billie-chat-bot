@@ -141,8 +141,8 @@ export function ReminderPlanPanel({
       </p>
       {plan.repeatDays && plan.autoSend && !emailReady ? (
         <Note tone="warn">
-          Email sending isn&apos;t set up yet, so nothing goes until an admin adds RESEND_API_KEY
-          and EMAIL_FROM.
+          Email sending isn&apos;t set up yet, so nothing goes until an admin connects an outgoing
+          mailbox in Settings.
         </Note>
       ) : null}
       {canEdit ? (

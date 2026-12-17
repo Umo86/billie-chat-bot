@@ -17,7 +17,7 @@ import {
 } from "@/lib/requests/service";
 import { REQUEST_STATUS_LABEL } from "@/lib/requests/rules";
 import { timeAgo } from "@/lib/time";
-import { emailConfigured } from "@/lib/config";
+import { emailReady } from "@/lib/email/outlook";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Requests" };
@@ -144,7 +144,7 @@ export default async function RequestsPage({
             <RequestView
               // A new version (someone saved) starts the form again from it.
               key={`${detail.id}:${detail.updatedAt}`}
-              request={{ ...detail, emailOn: emailConfigured() }}
+              request={{ ...detail, emailOn: await emailReady() }}
               handlers={handlers}
               canHandle={can(actor, "inbox.reply")}
               backHref={keep({ tab })}

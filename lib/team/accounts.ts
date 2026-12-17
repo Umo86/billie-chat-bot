@@ -5,7 +5,8 @@ import { bots, invitations, users } from "@/lib/db/schema";
 import { addToBot } from "@/lib/bots/people";
 import { writeAudit } from "@/lib/audit";
 import { hashToken, newToken } from "@/lib/chat/token";
-import { appUrl, emailConfigured } from "@/lib/config";
+import { emailReady } from "@/lib/email/outlook";
+import { appUrl } from "@/lib/config";
 import { sendEmail } from "@/lib/email/send";
 import { EMAIL_PATTERN, INVITE_DAYS, firstAdminAllowed, normaliseEmail } from "@/lib/auth/config";
 import type { AuthUser } from "@/lib/auth/provider";
@@ -122,7 +123,7 @@ export async function createInvitation(
   });
   const link = inviteLink(token);
   let emailed = false;
-  if (emailConfigured()) {
+  if (await emailReady()) {
     try {
       await sendEmail({
         to: email,

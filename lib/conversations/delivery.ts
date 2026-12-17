@@ -2,7 +2,8 @@ import "server-only";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { bots, conversations, messages, whatsappContacts } from "@/lib/db/schema";
-import { emailConfigured, whatsappConfigured } from "@/lib/config";
+import { emailReady } from "@/lib/email/outlook";
+import { whatsappConfigured } from "@/lib/config";
 import { PermanentJobError } from "@/lib/jobs/queue";
 import { sendText, withinReplyWindow } from "@/lib/channels/whatsapp";
 import { sendEmail } from "@/lib/email/send";
@@ -58,7 +59,7 @@ export async function deliverStaffReply(
 
   const contact = conv.contact as ContactDetails;
   if (!contact.email) return note(msg, meta, "Not sent: they didn't leave an email address.");
-  if (!emailConfigured())
+  if (!(await emailReady()))
     return note(
       msg,
       meta,

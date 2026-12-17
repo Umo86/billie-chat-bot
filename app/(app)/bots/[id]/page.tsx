@@ -47,13 +47,8 @@ import { PeopleStep } from "@/components/bots/people-step";
 import { can } from "@/lib/authz";
 import { botById } from "@/lib/bots/load";
 import { knowledgeBaseOf } from "@/lib/knowledge/bases";
-import {
-  appUrl,
-  emailConfigured,
-  microsoftConfigured,
-  teamsConfigured,
-  whatsappConfigured,
-} from "@/lib/config";
+import { emailReady } from "@/lib/email/outlook";
+import { appUrl, microsoftConfigured, teamsConfigured, whatsappConfigured } from "@/lib/config";
 import { botEmailSetup, mailboxManagers } from "@/lib/emails/mailboxes";
 import { getSettings } from "@/lib/settings";
 import { londonDate, timeAgo } from "@/lib/time";
@@ -211,7 +206,7 @@ export default async function BotPage({
         }
         personalAnswers={bot.personalAnswers}
         exhibitorsOnly={bot.exhibitorsOnly}
-        emailReady={emailConfigured()}
+        emailReady={await emailReady()}
         manual={Boolean(link)}
         canEdit={canEdit}
         next={next}
@@ -239,7 +234,7 @@ export default async function BotPage({
           total={setup.total}
           hasList={Boolean(list)}
           canEdit={canEdit}
-          emailReady={emailConfigured()}
+          emailReady={await emailReady()}
           links={bot.links.map((l) => ({ id: l.id, label: l.label }))}
           repeatEvery={plan.repeatDays}
           deadlines={setup.deadlines.map((d) => ({
@@ -256,7 +251,7 @@ export default async function BotPage({
           botId={bot.id}
           initial={plan}
           canEdit={await mayOnBot(actor, "reminders.send", bot.id)}
-          emailReady={emailConfigured()}
+          emailReady={await emailReady()}
         />
       </ExhibitorsStep>
     );

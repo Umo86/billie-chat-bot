@@ -4,7 +4,7 @@ import { db, type Tx } from "@/lib/db/client";
 import { blueprintLinks, bots, exhibitorLists, exhibitors, users } from "@/lib/db/schema";
 import { writeAudit } from "@/lib/audit";
 import { UserError } from "@/lib/errors";
-import { emailConfigured } from "@/lib/config";
+import { emailReady } from "@/lib/email/outlook";
 import type { Actor } from "@/lib/authz";
 import {
   ListError,
@@ -302,7 +302,7 @@ export async function signInOpen(bot: {
   return (
     bot.audience === "exhibitors" &&
     bot.personalAnswers &&
-    emailConfigured() &&
+    (await emailReady()) &&
     (await hasList(bot.id))
   );
 }

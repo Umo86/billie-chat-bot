@@ -1,4 +1,4 @@
-import { emailConfigured } from "@/lib/config";
+import { emailReady } from "@/lib/email/outlook";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, Globe, MessageCircle, Smartphone } from "lucide-react";
@@ -36,18 +36,18 @@ const TABS: { key: InboxTab; label: string }[] = [
   { key: "done", label: "Finished" },
 ];
 
-function replyHint(
+async function replyHint(
   status: string,
   channel: string,
   contact: ContactDetails,
   lastVisitorAt: Date | null,
-): string | null {
+): Promise<string | null> {
   if (channel === "whatsapp")
     return withinReplyWindow(lastVisitorAt, new Date())
       ? "Your reply is sent to them on WhatsApp."
       : "WhatsApp only allows replies within 24 hours of their last message. Call or email them instead.";
   if (status === "ticket" || status === "replied")
-    return !emailConfigured() || channel === "try"
+    return !(await emailReady()) || channel === "try"
       ? "Your reply appears in the chat only. If they have left, use the contact links above to follow up."
       : contact.email
         ? `They've left the chat, so your reply is emailed to ${contact.email}.`
@@ -248,7 +248,7 @@ export default async function InboxPage({
                   [...detail.lines].reverse().find((l) => l.role === "visitor")?.id ?? null
                 }
                 signedIn={await signedInAs(detail.conversation)}
-                replyHint={replyHint(
+                replyHint={await replyHint(
                   detail.conversation.status,
                   detail.conversation.channel,
                   detail.conversation.contact as ContactDetails,
