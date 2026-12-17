@@ -13,6 +13,7 @@ export type Kpis = {
   answeredAlonePct: number | null;
   handedOver: number;
   emailsDrafted: number;
+  failedReplies: number;
   openGaps: number;
   helpfulPct: number | null;
 };
@@ -22,6 +23,7 @@ export async function kpis(since: Date, ids: string[] | null = null): Promise<Kp
     chats: number;
     handed: number;
     emails: number;
+    failed: number;
     gaps: number;
     up: number;
     down: number;
@@ -31,6 +33,8 @@ export async function kpis(since: Date, ids: string[] | null = null): Promise<Kp
       (SELECT count(*)::int FROM conversations WHERE channel <> 'try' AND created_at >= ${since.toISOString()} AND ${inBots(ids, sql`bot_id`)}) AS chats,
       (SELECT count(*)::int FROM conversations WHERE channel <> 'try' AND created_at >= ${since.toISOString()} AND handover_at IS NOT NULL AND ${inBots(ids, sql`bot_id`)}) AS handed,
       (SELECT count(*)::int FROM email_threads WHERE created_at >= ${since.toISOString()} AND status IN ('draft_ready', 'sent') AND ${inBots(ids, sql`bot_id`)}) AS emails,
+      (SELECT count(*)::int FROM messages m JOIN conversations c ON c.id=m.conversation_id
+        WHERE c.channel <> 'try' AND m.role='bot' AND m.meta ? 'error' AND m.created_at >= ${since.toISOString()} AND ${inBots(ids, sql`c.bot_id`)}) AS failed,
       (SELECT count(*)::int FROM gaps WHERE status = 'open' AND ${inBots(ids, sql`bot_id`)}) AS gaps,
       (SELECT count(*)::int FROM messages m JOIN conversations c ON c.id = m.conversation_id
          WHERE c.channel <> 'try' AND m.rating = 1 AND m.created_at >= ${since.toISOString()} AND ${inBots(ids, sql`c.bot_id`)}) AS up,
@@ -42,6 +46,7 @@ export async function kpis(since: Date, ids: string[] | null = null): Promise<Kp
     answeredAlonePct: row.chats ? Math.round(((row.chats - row.handed) / row.chats) * 100) : null,
     handedOver: row.handed,
     emailsDrafted: row.emails,
+    failedReplies: row.failed,
     openGaps: row.gaps,
     helpfulPct: row.up + row.down ? Math.round((row.up / (row.up + row.down)) * 100) : null,
   };

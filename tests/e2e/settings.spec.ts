@@ -86,6 +86,12 @@ test("invite an editor from Settings; they join with the link", async ({ page, b
   await p.goto("/");
   await expect(p.getByTestId("bot-card")).toHaveCount(1);
   await jo.close();
+  await page.getByLabel("Search team").fill("jo.editor@");
+  await expect(page.getByTestId("member-row")).toHaveCount(1);
+  await page.getByLabel("Filter team by bot").selectOption("none");
+  await expect(joRow).toHaveCount(0);
+  await page.getByLabel("Filter team by bot").selectOption({ label: "Exhibitor Help" });
+  await expect(joRow).toBeVisible();
   // Suspend Jo: the next request is refused.
   await page
     .getByTestId("member-row")
@@ -157,7 +163,13 @@ test("general settings save, connections and reports render", async ({ page }) =
   await page.goto("/reports");
   await expect(page.getByRole("heading", { name: "Reports" })).toBeVisible();
   await expect(page.getByText("By bot")).toBeVisible();
-  await expect(page.getByText(/Claude use in this period: .* about \$0\.00\./)).toBeVisible();
+  await expect(page.getByText(/AI use in this period: .* about \$0\.00\./)).toBeVisible();
+  await expect(page.getByText("bot replies that failed")).toBeVisible();
+  await page.getByLabel("Bot", { exact: true }).selectOption({ label: "Exhibitor Help" });
+  await expect(page).toHaveURL(/days=30&bot=/);
+  await page.getByRole("link", { name: "Last 7 days" }).click();
+  await expect(page).toHaveURL(/days=7&bot=/);
+  await expect(page.getByRole("link", { name: /End-of-show report for/ })).toHaveCount(1);
   await shot(page, "reports");
 
   // A bot's end-of-show report, on the page and as a PDF.

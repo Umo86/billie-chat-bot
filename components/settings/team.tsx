@@ -47,6 +47,18 @@ export function Team({
   const [role, setRole] = useState<Role>(initialBot ? "editor" : "agent");
   const [botIds, setBotIds] = useState<string[]>(initialBot ? [initialBot] : []);
   const [link, setLink] = useState<{ link: string; emailed: boolean } | null>(null);
+  const [person, setPerson] = useState("");
+  const [assignedBot, setAssignedBot] = useState("");
+  const matchingMembers = members.filter(
+    (m) =>
+      [m.name, m.email].some((value) =>
+        value.toLowerCase().includes(person.trim().toLowerCase()),
+      ) &&
+      (!assignedBot ||
+        (assignedBot === "none"
+          ? !m.everyBot && !m.assigned.length
+          : m.everyBot || m.assigned.some((b) => b.id === assignedBot))),
+  );
   const invite = useRunner();
   const act = useRunner();
   // Admins work on every bot; editors and agents only on the bots they're given.
@@ -172,8 +184,43 @@ export function Team({
 
       <Panel className="p-0 sm:p-0">
         <h2 className="px-4 pt-4 text-[1.05rem] sm:px-5">Team members</h2>
+        <div className="flex flex-wrap items-center gap-2 px-4 py-3 sm:px-5">
+          <Input
+            aria-label="Search team"
+            type="search"
+            className="min-w-0 flex-1 basis-48"
+            placeholder="Search by name or email"
+            value={person}
+            onChange={(e) => setPerson(e.target.value)}
+          />
+          <Select
+            aria-label="Filter team by bot"
+            className="w-auto max-w-full"
+            value={assignedBot}
+            onChange={(e) => setAssignedBot(e.target.value)}
+          >
+            <option value="">All team members</option>
+            <option value="none">No bots assigned</option>
+            {bots.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </Select>
+          <span role="status" className="text-sm text-muted-foreground">
+            {matchingMembers.length} of {members.length}
+          </span>
+        </div>
+        {assignedBot && assignedBot !== "none" && (
+          <p className="px-4 pb-2 text-sm text-muted-foreground sm:px-5">
+            Admins work on every bot. Suspended members cannot sign in.
+          </p>
+        )}
+        {!matchingMembers.length && (
+          <p className="p-4 text-sm">No team members match these filters.</p>
+        )}
         <ul className="mt-2 divide-y divide-border" aria-label="Team members">
-          {members.map((m) => (
+          {matchingMembers.map((m) => (
             <li
               key={m.id}
               className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5"

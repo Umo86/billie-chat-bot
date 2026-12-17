@@ -25,6 +25,7 @@ describe("the weekly numbers", () => {
       botName: "IHS Christmas Exhibitor Help",
       k: {
         chats: 40,
+        failedReplies: 0,
         answeredAlonePct: 85,
         handedOver: 6,
         emailsDrafted: 12,

@@ -12,6 +12,7 @@ import {
   Trash2,
   Type,
 } from "lucide-react";
+import { Input, Select } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 import { Chip, EmptyState, Panel } from "@/components/ui/bits";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -47,6 +48,18 @@ function when(iso: string) {
 export function SourceList({ sources, canEdit }: { sources: SourceRow[]; canEdit: boolean }) {
   const [viewing, setViewing] = useState<SourceRow | null>(null);
   const [editing, setEditing] = useState<SourceRow | null>(null);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("all");
+  const term = search.trim().toLowerCase();
+  const visible = sources.filter((s) => {
+    const matches = [s.title, s.fileName, s.url].some((value) =>
+      value?.toLowerCase().includes(term),
+    );
+    if (!matches) return false;
+    if (filter === "attention") return s.stuck || s.status === "failed";
+    if (filter === "processing") return !s.stuck && ["queued", "reading"].includes(s.status);
+    return filter === "all" || s.status === filter;
+  });
   const busy = sources.some((s) => s.status === "queued" || s.status === "reading");
 
   if (!sources.length)
@@ -60,8 +73,45 @@ export function SourceList({ sources, canEdit }: { sources: SourceRow[]; canEdit
   return (
     <Panel className="p-0 sm:p-0">
       <AutoRefresh active={busy} />
+      <div className="flex flex-wrap items-center gap-2 border-b border-border p-4">
+        <Input
+          type="search"
+          className="min-w-0 flex-1 basis-48"
+          aria-label="Search sources"
+          placeholder="Search titles, files or URLs"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        <Select
+          aria-label="Source status"
+          className="w-auto"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+        >
+          <option value="all">All statuses</option>
+          <option value="ready">Ready</option>
+          <option value="processing">Processing</option>
+          <option value="attention">Needs attention</option>
+        </Select>
+        <span role="status" className="text-sm text-muted-foreground">
+          {visible.length} of {sources.length}
+        </span>
+        {(search || filter !== "all") && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setSearch("");
+              setFilter("all");
+            }}
+          >
+            Clear filters
+          </Button>
+        )}
+      </div>
+      {!visible.length && <p className="p-4 text-sm">No sources match these filters.</p>}
       <ul className="divide-y divide-border" aria-label="Sources">
-        {sources.map((s) => (
+        {visible.map((s) => (
           <SourceItem
             key={s.id}
             source={s}

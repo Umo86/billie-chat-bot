@@ -197,6 +197,7 @@ describe("alerts and the weekly summary", () => {
     const text = summaryText({
       k: {
         chats: 120,
+        failedReplies: 0,
         answeredAlonePct: 82,
         handedOver: 22,
         emailsDrafted: 40,

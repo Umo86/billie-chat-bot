@@ -351,6 +351,37 @@ export function LookForm({
           <p className="-mt-1 text-sm text-muted-foreground">
             Brand it with the show&apos;s colours and logo. The preview shows how it looks.
           </p>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Colour presets">
+            {[
+              ["Evergreen", "#0d6a5b", "#0d6a5b"],
+              ["Winter berry", "#632443", "#99304a"],
+              ["Midnight", "#173557", "#225ca2"],
+              ["Plum", "#452862", "#71419a"],
+            ].map(([title, header, button]) => (
+              <Button
+                key={title}
+                size="sm"
+                aria-pressed={look.color === header && accent === button}
+                className="aria-pressed:border-primary aria-pressed:bg-accent"
+                onClick={() =>
+                  setLook((l) => ({
+                    ...l,
+                    color: header,
+                    accentColor: header === button ? null : button,
+                  }))
+                }
+              >
+                <span
+                  className="size-4 rounded-full"
+                  style={{
+                    background: "linear-gradient(110deg," + header + " 50%," + button + " 50%)",
+                  }}
+                  aria-hidden
+                />
+                {title}
+              </Button>
+            ))}
+          </div>
           <div className="flex flex-col gap-2">
             <span className="text-[0.9rem] font-semibold">Header colour</span>
             <ColourPicker

@@ -25,13 +25,13 @@ export function BotFilter({
   const router = useRouter();
   if (bots.length < 2) return null;
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex min-w-0 max-w-full items-center gap-2">
       <label htmlFor="bot-filter" className="text-sm font-semibold text-muted-foreground">
         Bot
       </label>
       <Select
         id="bot-filter"
-        className="w-auto min-w-48"
+        className="w-auto min-w-0 max-w-full sm:min-w-48"
         value={current ?? ""}
         onChange={(e) => {
           const params = new URLSearchParams(keep);

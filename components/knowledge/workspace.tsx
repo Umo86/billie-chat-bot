@@ -54,7 +54,9 @@ export async function KnowledgeWorkspace({
         )
       ) : null}
       <WebsiteList sites={sites} canEdit={canEdit} />
-      {sources.length || !sites.length ? <SourceList sources={sources} canEdit={canEdit} /> : null}
+      {sources.length || !sites.length ? (
+        <SourceList key={kbId} sources={sources} canEdit={canEdit} />
+      ) : null}
     </>
   );
 }

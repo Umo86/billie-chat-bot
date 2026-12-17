@@ -3,7 +3,8 @@ import Link from "next/link";
 import { PageHeader, Panel } from "@/components/ui/bits";
 import { TabsNav } from "@/components/ui/tabs-nav";
 import { requireActor } from "@/lib/auth/actor";
-import { myBotIds } from "@/lib/auth/bots";
+import { BotFilter } from "@/components/ui/bot-filter";
+import { myBotIds, myBots } from "@/lib/auth/bots";
 import { sentCounts } from "@/lib/emails/learn";
 import { busiestHours, kpis, perBot, topQuestions, usageSince } from "@/lib/reports/queries";
 import { usd } from "@/lib/ai/pricing";
@@ -23,8 +24,10 @@ export default async function ReportsPage({
   const sp = await searchParams;
   const days = PERIODS.find((p) => String(p) === sp.days) ?? 30;
   const since = daysAgo(days);
-  // The bots this person works on; Claude's cost is company-wide, for those who see every bot.
-  const ids = await myBotIds(actor);
+  const [scope, options] = await Promise.all([myBotIds(actor), myBots(actor)]);
+  const picked = options.find((b) => b.id === sp.bot);
+  const ids = picked ? [picked.id] : scope;
+  const suffix = picked ? "&bot=" + picked.id : "";
   const [k, top, hours, bots, usage, sent] = await Promise.all([
     kpis(since, ids),
     topQuestions(since, 10, ids),
@@ -39,9 +42,10 @@ export default async function ReportsPage({
     { n: fmt.format(k.chats), label: "chats" },
     {
       n: k.answeredAlonePct === null ? "–" : `${k.answeredAlonePct}%`,
-      label: "answered without the team",
+      label: "of chats without a handover",
     },
     { n: fmt.format(k.handedOver), label: "passed to the team" },
+    { n: fmt.format(k.failedReplies), label: "bot replies that failed" },
     { n: fmt.format(k.emailsDrafted), label: "email replies drafted" },
     {
       // How far to trust the drafts: sent from Outlook without a change.
@@ -54,7 +58,7 @@ export default async function ReportsPage({
     {
       n: fmt.format(k.openGaps),
       label: "questions waiting for an answer",
-      href: "/knowledge?tab=gaps",
+      href: "/knowledge?tab=gaps" + suffix,
     },
   ];
 
@@ -64,16 +68,25 @@ export default async function ReportsPage({
         title="Reports"
         lede="What people ask, how much Billie answers on its own, and when it's busy. Test chats aren't counted."
       />
-      <TabsNav
-        label="Period"
-        current={String(days)}
-        tabs={PERIODS.map((p) => ({
-          key: String(p),
-          href: `/reports?days=${p}`,
-          label: `Last ${p} days`,
-        }))}
-      />
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+        <BotFilter
+          bots={options}
+          current={picked?.id ?? null}
+          path="/reports"
+          keep={{ days: String(days) }}
+          everyBot={scope === null}
+        />
+        <TabsNav
+          label="Period"
+          current={String(days)}
+          tabs={PERIODS.map((p) => ({
+            key: String(p),
+            href: `/reports?days=${p}${suffix}`,
+            label: `Last ${p} days`,
+          }))}
+        />
+      </div>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
         {tiles.map((t) => {
           const inner = (
             <>
@@ -213,7 +226,15 @@ export default async function ReportsPage({
                     </span>
                   ) : null}
                 </td>
-                <td className="px-3 py-2.5 tabular-nums">{b.open_gaps}</td>
+                <td className="px-3 py-2.5 tabular-nums">
+                  <Link
+                    href={"/knowledge?tab=gaps&bot=" + b.id}
+                    className="font-semibold text-primary underline"
+                    aria-label={"Review unanswered questions for " + b.name}
+                  >
+                    {b.open_gaps}
+                  </Link>
+                </td>
                 <td className="px-3 py-2.5 tabular-nums">
                   {b.last_test?.total ? `${b.last_test.passed}/${b.last_test.total}` : "–"}
                 </td>
@@ -244,7 +265,9 @@ export default async function ReportsPage({
           .
         </p>
       ) : (
-        <p className="text-sm text-muted-foreground">These numbers cover the bots you work on.</p>
+        <p className="text-sm text-muted-foreground">
+          {picked ? "Showing " + picked.name + "." : "These numbers cover the bots you work on."}
+        </p>
       )}
     </>
   );

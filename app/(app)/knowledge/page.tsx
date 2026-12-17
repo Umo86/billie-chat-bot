@@ -20,6 +20,7 @@ import { mayOnBot, myBotIds } from "@/lib/auth/bots";
 import { can } from "@/lib/authz";
 import { ensureBotKnowledgeBases } from "@/lib/knowledge/bases";
 import { knowledgeBaseList, openGaps } from "@/lib/knowledge/queries";
+import { BotFilter } from "@/components/ui/bot-filter";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Knowledge" };
@@ -36,12 +37,15 @@ export default async function KnowledgePage({
   const tab = params.tab === "gaps" ? "gaps" : "bases";
   await ensureBotKnowledgeBases();
   const ids = await myBotIds(actor);
-  const [kbs, gaps, offers, unhelpful, suggestions] = await Promise.all([
-    knowledgeBaseList(ids),
-    openGaps(ids),
-    learningOffers(ids),
-    openUnhelpful(ids),
-    emailSuggestionsFor(ids),
+  const kbs = await knowledgeBaseList(ids);
+  const choices = kbs.flatMap((k) => (k.bot ? [{ id: k.bot.id, name: k.bot.name }] : []));
+  const chosen = tab === "gaps" ? choices.find((b) => b.id === params.bot) : undefined;
+  const scope = chosen ? [chosen.id] : ids;
+  const [gaps, offers, unhelpful, suggestions] = await Promise.all([
+    openGaps(scope),
+    learningOffers(scope),
+    openUnhelpful(scope),
+    emailSuggestionsFor(scope),
   ]);
   const toImprove = gaps.length + offers.length + unhelpful.length + suggestions.length;
   const selected =
@@ -66,10 +70,14 @@ export default async function KnowledgePage({
         label="Knowledge sections"
         current={tab}
         tabs={[
-          { key: "bases", href: "/knowledge", label: "Each bot's knowledge" },
+          {
+            key: "bases",
+            href: chosen ? "/knowledge?bot=" + chosen.id : "/knowledge",
+            label: "Each bot's knowledge",
+          },
           {
             key: "gaps",
-            href: "/knowledge?tab=gaps",
+            href: chosen ? "/knowledge?tab=gaps&bot=" + chosen.id : "/knowledge?tab=gaps",
             label: `To improve${toImprove ? ` (${toImprove})` : ""}`,
           },
         ]}
@@ -77,6 +85,13 @@ export default async function KnowledgePage({
 
       {tab === "gaps" ? (
         <div className="flex flex-col gap-6">
+          <BotFilter
+            path="/knowledge"
+            keep={{ tab: "gaps" }}
+            everyBot={ids === null}
+            current={chosen?.id ?? null}
+            bots={choices}
+          />
           <UnhelpfulList rows={unhelpful} canEdit={can(actor, "knowledge.edit")} />
           <SuggestionList rows={suggestions} canEdit={can(actor, "knowledge.edit")} />
           <LearningList offers={offers} canEdit={can(actor, "knowledge.edit")} />
