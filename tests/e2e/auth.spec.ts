@@ -52,6 +52,16 @@ test("sign out, a wrong password, then signing back in", async ({ page }) => {
   await page.getByRole("button", { name: "Try a sample chat" }).click();
   await page.getByRole("button", { name: "How do I book a loading bay?" }).click();
   await expect(page.getByText(/30-minute delivery slot/)).toBeVisible();
+  const field = page.getByRole("textbox", { name: "Ask Billie a question" });
+  await field.fill("How much does parking cost?");
+  await field.press("Enter");
+  await expect(page.getByRole("log")).toContainText("£12");
+  await expect(page.getByRole("log")).toContainText("Parking · p. 3");
+  await field.fill("Where is my hotel?");
+  await page.getByRole("button", { name: "Send question" }).click();
+  await expect(page.getByRole("log")).toContainText("couldn’t find a clear answer");
+  await page.getByRole("button", { name: "Reset" }).click();
+  await expect(page.getByRole("log")).not.toContainText("£12");
   await page.keyboard.press("Escape");
   await page.getByRole("link", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
