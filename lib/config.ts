@@ -6,7 +6,11 @@ import { billieDBSelected } from "./billiedb";
 type Env = Record<string, string | undefined>;
 
 /** Product name in the app and emails (config, never hard-coded). */
-export const brandName = process.env.NEXT_PUBLIC_BRAND_NAME ?? "Billie";
+export const brandName = process.env.NEXT_PUBLIC_BRAND_NAME ?? "Billie - Event Chat Bot";
+
+export function manualMode(env: Env = process.env) {
+  return aiProvider(env) !== "fake" || env.BILLIE_ANSWER_MODE === "manual";
+}
 
 /** The app's public address, for embed code, links and QR codes. */
 export function appUrl(env: Env = process.env): string {

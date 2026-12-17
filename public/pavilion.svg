@@ -1,0 +1,3 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 112" fill="none">
+<defs><g id="arch"><path d="M0 110V57C0-5 106-5 106 57V110M0 57H106M0 64H106M10 110V57C10 7 96 7 96 57V110M53 11V57M19 22L53 57L87 22M6 37L53 57L100 37M33 15L53 57L73 15"/><path d="M19 110V64H87V110M36 110V64M53 110V64M70 110V64"/></g></defs>
+<g stroke="#2865b5" stroke-width="1.3" stroke-linejoin="round"><use href="#arch" x="158" y="-7"/><use href="#arch" x="132" y="1"/><use href="#arch" x="106" y="9"/><path d="M30 112V81L106 66V112M30 81L15 76L106 58M15 76V112M50 77V112M69 74V112M87 71V112M104 55L156 44M156 0V70M119 28V88"/><path fill="#3375da" d="M119 43L135 40V85L119 88Z"/><path fill="#81bf22" d="M156 24L179 19V72L156 77Z"/></g></svg>

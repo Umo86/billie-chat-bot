@@ -2,6 +2,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { db, query } from "@/lib/db/client";
 import type { PromptPassage } from "@/lib/ai/prompts";
+import { manualKeywords, bestManualAnswer } from "./manual";
 import { embedQuery } from "./embed";
 import { fuseRankings, searchTerms } from "./rank";
 
@@ -67,6 +68,22 @@ export async function manualSections(botId: string): Promise<PromptPassage[]> {
  ORDER BY s.id LIMIT 100`,
   );
   return rows.map(toPrompt);
+}
+
+export async function searchManual(botId: string, question: string, reviewedText: boolean) {
+  const tsq = manualKeywords(question).join(" | ");
+  if (!tsq) return null;
+  const rows = await query<Row>(
+    db,
+    sql`SELECT p.id,p.source_id,s.title AS source_title,s.kind,p.label,p.text
+ FROM passages p JOIN sources s ON s.id=p.source_id AND s.knowledge_base_id=p.knowledge_base_id
+ JOIN knowledge_bases kb ON kb.id=p.knowledge_base_id
+ WHERE kb.bot_id=${botId} AND kb.deleted_at IS NULL AND s.deleted_at IS NULL
+ AND s.status='ready' AND (s.kind IN ('file','qa') OR (s.kind='text' AND ${!reviewedText}))
+ AND p.search @@ to_tsquery('english',${tsq})
+ ORDER BY ts_rank_cd(p.search,to_tsquery('english',${tsq})) DESC,p.id LIMIT 80`,
+  );
+  return bestManualAnswer(question, rows.map(toPrompt));
 }
 
 export async function knowledgeSize(kbIds: string[]): Promise<number> {

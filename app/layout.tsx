@@ -8,7 +8,7 @@ import { brandName } from "@/lib/config";
 
 export const metadata: Metadata = {
   title: { default: brandName, template: `%s · ${brandName}` },
-  description: "Chatbots, live handover and an email assistant for Media10 shows.",
+  description: "Event chatbots, exhibitor manuals and live support for your shows.",
   robots: { index: false, follow: false },
 };
 

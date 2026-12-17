@@ -5,7 +5,7 @@ import { answerBotFor } from "@/lib/bots/load";
 import { db } from "@/lib/db/client";
 import { sources } from "@/lib/db/schema";
 import { IHS_MANUAL_SLUG, IHS_SHOW } from "@/lib/chat/ihs-guide";
-import { makeBot, hasDb } from "../helpers/db";
+import { makeBot, hasDb, makeUser, addFixture, addAndRead } from "../helpers/db";
 import { structured } from "@/lib/ai/provider";
 import { retrieve } from "@/lib/knowledge/search";
 
@@ -71,5 +71,42 @@ it.skipIf(!hasDb)(
     expect((await answerQuestion(input)).handover).toBe("unknown");
     expect(structured).not.toHaveBeenCalled();
     expect(retrieve).not.toHaveBeenCalled();
+  },
+);
+
+it.skipIf(!hasDb)(
+  "automatically cites uploaded manuals and keeps each event separate",
+  async () => {
+    vi.stubEnv("BILLIE_ANSWER_MODE", "manual");
+    try {
+      const actor = await makeUser("editor");
+      const { bot, kb } = await makeBot();
+      const other = await makeBot({ audience: "visitors" });
+      const ask = async (row: typeof bot, question: string) =>
+        answerQuestion({ bot: await answerBotFor(row), question, history: [] });
+      const id = await addFixture(actor, kb.id, "exhibitor-manual.pdf", "application/pdf");
+      expect((await ask(bot, "Voyage Control")).sources[0]).toMatchObject({
+        sourceId: id,
+        label: "p. 2",
+      });
+      expect((await ask(other.bot, "Voyage Control")).sources).toEqual([]);
+      await addAndRead(actor, other.kb.id, {
+        kind: "text",
+        title: "Guide",
+        body: "Parking\n\nThe car park opens at 07:30.\n\nWi-Fi\nConnect to GuestHall.",
+      });
+      expect((await ask(other.bot, "When does parking open?")).answer).toContain("07:30");
+      expect((await ask(other.bot, "Internet?")).answer).toContain("GuestHall");
+      for (const q of [
+        "Is parking free?",
+        "Do you offer parking refunds?",
+        "How much is parking?",
+        "Are there parking spaces for campers?",
+      ])
+        expect((await ask(other.bot, q)).sources).toEqual([]);
+      expect(structured).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   },
 );

@@ -1,4 +1,5 @@
 "use client";
+import { Brand } from "@/components/ui/brand";
 
 import { useRef, useState } from "react";
 import Link from "next/link";
@@ -91,12 +92,11 @@ export function Rail({
           toggle.current?.focus();
         }
       }}
-      className="workspace-nav bg-[#103e38] text-white lg:sticky lg:top-0 lg:h-dvh lg:self-start lg:overflow-y-auto"
+      className="workspace-nav bg-[#11233f] text-white lg:sticky lg:top-0 lg:h-dvh lg:self-start lg:overflow-y-auto"
     >
       <div className="flex items-center justify-between px-5 py-3 lg:px-7 lg:pt-7 lg:pb-6">
         <Link href="/" onClick={() => setOpen(false)} className="flex items-center gap-3">
-          <span className="brand-mark" aria-hidden />
-          <span className="brand-word">Billie</span>
+          <Brand />
         </Link>
         <button
           type="button"
@@ -123,7 +123,7 @@ export function Rail({
           (section) =>
             section.links.some((i) => i.show) && (
               <section key={section.title}>
-                <h2 className="mb-2 px-3 text-[11px] font-semibold tracking-[0.13em] text-[#a4c9c0] uppercase">
+                <h2 className="mb-2 px-3 text-[11px] font-semibold tracking-[0.13em] text-[#aec4e3] uppercase">
                   {section.title}
                 </h2>
                 <ul className="grid gap-1 min-[360px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-1">
@@ -141,8 +141,8 @@ export function Rail({
                             className={cn(
                               "flex min-h-11 items-center gap-2 rounded-[10px] px-2.5 text-[0.91rem] font-medium transition-colors lg:gap-3 lg:px-3",
                               on
-                                ? "bg-[#d2f6e8] font-bold text-[#0a443b]"
-                                : "text-[#e5f3ef] hover:bg-white/10",
+                                ? "bg-[#284266] font-bold text-white [&_svg]:text-[#b1ed58]"
+                                : "text-[#e0ebfb] hover:bg-white/10",
                             )}
                           >
                             <i.icon
@@ -170,13 +170,13 @@ export function Rail({
         <div className="mt-auto flex items-center gap-3 border-t border-white/15 px-1 pt-4">
           <span
             aria-hidden
-            className="grid size-9 shrink-0 place-items-center rounded-full bg-[#32635b] text-sm font-bold"
+            className="grid size-9 shrink-0 place-items-center rounded-full bg-[#304e79] text-sm font-bold"
           >
             {initials}
           </span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold">{name}</p>
-            <p className="text-xs text-[#b1d4cb]">{roleLabel}</p>
+            <p className="text-xs text-[#b3c9e9]">{roleLabel}</p>
           </div>
           <form action={signOut}>
             <button

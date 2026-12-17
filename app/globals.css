@@ -8,24 +8,24 @@
  */
 :root {
   --radius: 0.75rem;
-  --background: #f3f5f4;
-  --foreground: #132220;
+  --background: #f3f6fb;
+  --foreground: #11233f;
   --card: #ffffff;
-  --card-foreground: #132220;
+  --card-foreground: #11233f;
   --popover: #ffffff;
-  --popover-foreground: #132220;
-  --primary: #0d6a5b;
+  --popover-foreground: #11233f;
+  --primary: #2156bd;
   --primary-foreground: #ffffff;
-  --secondary: #e8eeec;
-  --secondary-foreground: #132220;
-  --muted: #e8eeec;
-  --muted-foreground: #566661;
-  --accent: #d8eee8;
-  --accent-foreground: #0b3f37;
+  --secondary: #e8eef7;
+  --secondary-foreground: #11233f;
+  --muted: #e8eef7;
+  --muted-foreground: #52637a;
+  --accent: #e1edff;
+  --accent-foreground: #163567;
   --destructive: #b23a28;
   --destructive-foreground: #ffffff;
-  --border: #d4dedb;
-  --input: #c9d5d1;
+  --border: #dae1ec;
+  --input: #c6d1e2;
   --ring: #1f5fd8;
   --signal: #f2c230;
   --signal-foreground: #2a2000;
@@ -414,12 +414,6 @@
   flex-direction: column;
   padding-top: env(safe-area-inset-top);
 }
-.workspace-nav .brand-mark {
-  background: #92ead1;
-}
-.workspace-nav .brand-mark::after {
-  border-color: #103e38;
-}
 .workspace-nav :focus-visible {
   outline: 2px solid var(--signal);
   outline-offset: 2px;
@@ -435,13 +429,16 @@
 }
 .bot-summary {
   background-color: color-mix(in srgb, var(--tint) 11%, var(--card));
-  background-image: repeating-radial-gradient(
-    circle at 100% 110%,
-    transparent 0 11px,
-    color-mix(in srgb, var(--tint) 19%, transparent) 11px 12px,
-    transparent 12px 15px
-  );
-  background-size: 76px 100%;
-  background-position: right bottom;
-  background-repeat: no-repeat;
+  position: relative;
+  isolation: isolate;
+}
+.bot-summary::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 auto;
+  width: min(46%, 220px);
+  background: url(/pavilion.svg) right bottom / contain no-repeat;
+  opacity: 0.24;
+  mask-image: linear-gradient(90deg, transparent, black 85%);
 }

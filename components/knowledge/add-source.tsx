@@ -291,7 +291,8 @@ function DropZone({
           <span className="font-semibold">Drop files here, or click to choose</span>
           <span className="text-sm text-muted-foreground">
             PDF, Word (.docx), Excel (.xlsx), CSV or text, up to {Math.round(limit / 1024 / 1024)}{" "}
-            MB each. The exhibitor manual is the best place to start.
+            MB each. Once a file is Ready, Billie can quote matching sections in this bot’s replies.
+            Only upload information you’re happy to share with attendees.
           </span>
         </>
       )}

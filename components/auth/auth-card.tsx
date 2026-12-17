@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { Brand } from "@/components/ui/brand";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/form";
@@ -24,15 +25,22 @@ function Shell({
   children: React.ReactNode;
 }) {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-[440px] flex-col justify-center gap-6 px-[max(16px,env(safe-area-inset-left))] py-10">
-      <div className="flex items-center gap-2.5">
-        <span className="brand-mark" aria-hidden />
-        <span className="brand-word">Billie</span>
+    <main className="grid min-h-dvh bg-card md:grid-cols-2">
+      <div
+        className="relative min-h-[clamp(145px,24svh,225px)] bg-[#11233f] bg-cover bg-[center_65%] md:min-h-full"
+        style={{ backgroundImage: "url(/exhibition.webp)" }}
+      >
+        <div className="absolute inset-0 bg-gradient-to-b from-[#081935]/90 via-transparent to-transparent md:h-80" />
+        <div className="absolute top-6 left-6 md:top-12 md:left-12">
+          <Brand />
+        </div>
       </div>
-      <div className="rounded-[14px] border border-border bg-card p-6 shadow-panel">
-        <h1 className="text-[1.5rem]">{title}</h1>
-        <p className="mt-1.5 text-muted-foreground">{lede}</p>
-        <div className="mt-5">{children}</div>
+      <div className="flex items-center justify-center px-6 py-10 lg:px-12">
+        <div className="w-full max-w-[388px]">
+          <h1 className="text-[2rem] tracking-[-.035em]">{title}</h1>
+          <p className="mt-1.5 text-muted-foreground">{lede}</p>
+          <div className="mt-5">{children}</div>
+        </div>
       </div>
     </main>
   );
@@ -49,7 +57,7 @@ export function SignInForm({
 }) {
   const [state, formAction, pending] = useActionState(action, null);
   return (
-    <Shell title="Sign in" lede="The chat and email assistant for Media10 shows.">
+    <Shell title="Sign in" lede="Manage your event chatbots, manuals and conversations.">
       <form action={formAction} className="flex flex-col gap-4">
         {problem ? <Note tone="warn">{problem}</Note> : null}
         {notice ? <Note tone="good">{notice}</Note> : null}
@@ -60,7 +68,7 @@ export function SignInForm({
             type="email"
             autoComplete="username"
             required
-            placeholder="you@media10.com"
+            placeholder="you@company.com"
             defaultValue={typed(state, "email")}
           />
         </Field>

@@ -7,6 +7,7 @@ import { readStoredFile } from "@/lib/storage";
 import { enqueue, PermanentJobError } from "@/lib/jobs/queue";
 import { chunkSegments, type Chunk, type Segment } from "./chunk";
 import { capSegments, extractFile, UnreadableFileError, webPageSegments } from "./extract";
+import { manualMode } from "@/lib/config";
 import { embed } from "./embed";
 import { fetchPage, UnsafeUrlError } from "./web";
 
@@ -88,10 +89,11 @@ export async function ingestSource(sourceId: string): Promise<void> {
 
   let vectors: number[][] | null = null;
   try {
-    vectors = await embed(
-      chunks.map((c) => `${title}${c.label ? ` (${c.label})` : ""}\n${c.text}`),
-      "document",
-    );
+    if (!manualMode())
+      vectors = await embed(
+        chunks.map((c) => `${title}${c.label ? ` (${c.label})` : ""}\n${c.text}`),
+        "document",
+      );
   } catch (err) {
     console.warn("embeddings skipped", err instanceof Error ? err.message : err);
   }

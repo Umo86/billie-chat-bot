@@ -8,7 +8,8 @@ import type {
   RequestType,
 } from "@/lib/types";
 import { suspiciousLine } from "@/lib/chat/safety";
-import { manualSections, retrieve } from "@/lib/knowledge/search";
+import { IHS_SHOW } from "@/lib/chat/ihs-guide";
+import { manualSections, retrieve, searchManual } from "@/lib/knowledge/search";
 import { answerJsonSchema, answerSchema, type AnswerFlag } from "./schemas";
 import { answerSystem, answerUser, knowledgeBlock, type PromptPassage, type Turn } from "./prompts";
 import { modelsFor } from "./chosen";
@@ -106,16 +107,23 @@ export async function answerQuestion(input: {
   // Run before cache, usage checks, embeddings and provider selection. A miss
   // must also stay offline. Only public manual facts can be returned here.
   if (bot.manualOnly) {
-    const match =
-      bot.audience === "exhibitors"
+    const reviewed = bot.audience === "exhibitors" && bot.showName === IHS_SHOW;
+    const reserved = bot.rules.alwaysHuman?.some(
+      (rule) => rule.trim() && question.toLowerCase().includes(rule.trim().toLowerCase()),
+    );
+    const curated =
+      reviewed && !reserved
         ? manualFaq(bot.showName, question, await manualSections(bot.id))
         : null;
+    const match = reserved ? null : (curated ?? (await searchManual(bot.id, question, reviewed)));
     const topic = match?.passage.sourceTitle ?? "Unanswered manual question";
     const handover = match ? "none" : "unknown";
     return {
       answer: match
-        ? "From the exhibitor manual\n\n" + match.answer
-        : "I couldn’t find a verified answer to that in the exhibitor manual. Try a short question such as “When is build-up?” or “How do I order electrics?”, or ask the team.",
+        ? (bot.audience === "exhibitors"
+            ? "From the exhibitor manual\n\n"
+            : "From the event guide\n\n") + match.answer
+        : "I couldn’t find a verified answer to that in this event’s manual. Try asking about one topic at a time, or ask the team.",
       sources: match ? citeSources([1], [match.passage]) : [],
       handover,
       confident: !!match,
