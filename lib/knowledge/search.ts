@@ -54,6 +54,21 @@ export function orQuery(question: string): string | null {
   return terms.length ? terms.join(" | ") : null;
 }
 
+/** Read intact, published manual sections without embedding or ranking a query.
+ * A passage boundary can split a price table or separate a rule from its exceptions.
+ */
+export async function manualSections(botId: string): Promise<PromptPassage[]> {
+  const rows = await query<Row>(
+    db,
+    sql`SELECT s.id,s.id AS source_id,s.title AS source_title,s.kind,'' AS label,s.body AS text
+ FROM sources s JOIN knowledge_bases kb ON kb.id=s.knowledge_base_id
+ WHERE kb.bot_id=${botId} AND kb.deleted_at IS NULL AND s.deleted_at IS NULL
+ AND s.kind='text' AND s.status='ready' AND length(s.body) BETWEEN 1 AND 50000
+ ORDER BY s.id LIMIT 100`,
+  );
+  return rows.map(toPrompt);
+}
+
 export async function knowledgeSize(kbIds: string[]): Promise<number> {
   if (!kbIds.length) return 0;
   const rows = await query<{ chars: string | null }>(

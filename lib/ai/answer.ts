@@ -8,7 +8,7 @@ import type {
   RequestType,
 } from "@/lib/types";
 import { suspiciousLine } from "@/lib/chat/safety";
-import { retrieve } from "@/lib/knowledge/search";
+import { manualSections, retrieve } from "@/lib/knowledge/search";
 import { answerJsonSchema, answerSchema, type AnswerFlag } from "./schemas";
 import { answerSystem, answerUser, knowledgeBlock, type PromptPassage, type Turn } from "./prompts";
 import { modelsFor } from "./chosen";
@@ -27,6 +27,7 @@ import { manualFaq } from "./manual-faq";
  * it used, and only ones that exist, are shown.
  */
 export type AnswerBot = {
+  manualOnly?: boolean;
   id: string;
   name: string;
   audience: "visitors" | "exhibitors";
@@ -99,9 +100,32 @@ export async function answerQuestion(input: {
   person?: { record: string } | null;
   /** Visitors' chats: a first question asked again can get the earlier answer (lib/ai/reuse.ts). */
   reuse?: "web" | "whatsapp" | null;
-  allowManualFaq?: boolean;
 }): Promise<AnswerResult> {
   const { bot, history, question } = input;
+
+  // Run before cache, usage checks, embeddings and provider selection. A miss
+  // must also stay offline. Only public manual facts can be returned here.
+  if (bot.manualOnly) {
+    const match =
+      bot.audience === "exhibitors"
+        ? manualFaq(bot.showName, question, await manualSections(bot.id))
+        : null;
+    const topic = match?.passage.sourceTitle ?? "Unanswered manual question";
+    const handover = match ? "none" : "unknown";
+    return {
+      answer: match
+        ? "From the exhibitor manual\n\n" + match.answer
+        : "I couldn’t find a verified answer to that in the exhibitor manual. Try a short question such as “When is build-up?” or “How do I order electrics?”, or ask the team.",
+      sources: match ? citeSources([1], [match.passage]) : [],
+      handover,
+      confident: !!match,
+      topic,
+      request: null,
+      links: [],
+      flag: "none",
+      meta: { model: "manual-faq", topic, confident: !!match, handover, passages: match ? 1 : 0 },
+    };
+  }
 
   // Asked before today, as a chat's first question: the same answer, no tokens.
   const first = !history.some((t) => t.role === "visitor" || t.role === "agent");
@@ -211,29 +235,6 @@ export async function answerQuestion(input: {
         !["refused", "billing", "not_configured"].includes(err.code)
       )
         continue;
-      if (
-        input.allowManualFaq &&
-        !input.person &&
-        input.from === "visitor" &&
-        err instanceof AiError &&
-        ["billing", "unavailable", "not_configured"].includes(err.code)
-      ) {
-        const match = manualFaq(bot.showName, question, found);
-        if (match) {
-          const topic = match.passage.sourceTitle;
-          return {
-            answer: "From the exhibitor manual\n\n" + match.answer,
-            sources: citeSources([1], [match.passage]),
-            handover: "none",
-            confident: true,
-            topic,
-            request: null,
-            links: [],
-            flag: "none",
-            meta: { model: "manual-faq", topic, confident: true, handover: "none", passages: 1 },
-          };
-        }
-      }
       throw err;
     }
     if (input.countUsage !== false) {

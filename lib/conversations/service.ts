@@ -359,8 +359,6 @@ export async function visitorMessage(input: {
       history,
       question: text,
       from: input.channel === "try" ? "staff" : "visitor",
-      allowManualFaq:
-        input.channel === "hosted" && input.bot.slug === "ukcw-exhibitor-help" && !exhibitor,
       person,
       // Visitors only: tests and the try page always ask Claude.
       reuse: input.channel === "try" ? null : input.channel === "whatsapp" ? "whatsapp" : "web",
@@ -418,7 +416,8 @@ export async function visitorMessage(input: {
   if (out.request) {
     // They're making a request: the form is the next step, not the team.
   } else if (decision.kind === "offer") {
-    await recordGap(input.bot.id, text);
+    if (input.channel !== "try" || answer.meta.model !== "manual-faq")
+      await recordGap(input.bot.id, text);
     out.offer = { reason: decision.reason };
   } else if (decision.kind === "now") {
     const h = await handover(input.bot, convId, decision.reason);

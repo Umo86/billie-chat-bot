@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { BotAvatar } from "@/components/bots/bot-avatar";
+import { guideQuestions, IHS_MANUAL_SLUG, IHS_SHOW } from "@/lib/chat/ihs-guide";
 import { textOn } from "@/lib/bots/slug";
 import { FIELD_LABEL } from "@/lib/bots/defaults";
 import { MAX_QUANTITY, money } from "@/lib/requests/rules";
@@ -1147,41 +1148,76 @@ export function ChatApp({
             ) : null}
           </div>
         ) : (
-          <form
-            className="flex items-end gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void send(text);
-            }}
-          >
-            <label htmlFor="chat-input" className="sr-only">
-              Your message
-            </label>
-            <textarea
-              id="chat-input"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  void send(text);
-                }
+          <>
+            {status === "bot" &&
+              bot.slug === IHS_MANUAL_SLUG &&
+              bot.showName === IHS_SHOW &&
+              bot.audience === "exhibitors" && (
+                <select
+                  aria-label="Browse exhibitor manual questions"
+                  className="mb-2 block min-h-10 w-full min-w-0 max-w-full cursor-pointer rounded-xl border border-input bg-card px-3 text-sm font-semibold"
+                  style={{ color: bot.color }}
+                  value={
+                    Object.values(guideQuestions).some((group) => group.some((q) => q === text))
+                      ? text
+                      : ""
+                  }
+                  disabled={busy}
+                  onChange={(e) => {
+                    setText(e.target.value);
+                    document.getElementById("chat-input")?.focus();
+                  }}
+                >
+                  <option value="" disabled>
+                    Browse manual questions…
+                  </option>
+                  {Object.entries(guideQuestions).map(([label, questions]) => (
+                    <optgroup key={label} label={label}>
+                      {questions.map((q) => (
+                        <option key={q} value={q}>
+                          {q}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+              )}
+            <form
+              className="flex items-end gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void send(text);
               }}
-              rows={1}
-              maxLength={2000}
-              placeholder={status === "live" ? "Write to the team…" : "Ask a question…"}
-              className="max-h-32 min-h-[42px] flex-1 resize-none rounded-[12px] border border-input bg-card px-3 py-2.5 text-[0.95rem]"
-            />
-            <button
-              type="submit"
-              disabled={busy || !text.trim()}
-              aria-label="Send"
-              className="grid size-[42px] shrink-0 cursor-pointer place-items-center rounded-full disabled:opacity-50"
-              style={{ background: accent, color: onAccent }}
             >
-              <Send className="size-[18px]" />
-            </button>
-          </form>
+              <label htmlFor="chat-input" className="sr-only">
+                Your message
+              </label>
+              <textarea
+                id="chat-input"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    void send(text);
+                  }
+                }}
+                rows={1}
+                maxLength={2000}
+                placeholder={status === "live" ? "Write to the team…" : "Ask a question…"}
+                className="max-h-32 min-h-[42px] min-w-0 flex-1 resize-none rounded-[12px] border border-input bg-card px-3 py-2.5 text-[0.95rem]"
+              />
+              <button
+                type="submit"
+                disabled={busy || !text.trim()}
+                aria-label="Send"
+                className="grid size-[42px] shrink-0 cursor-pointer place-items-center rounded-full disabled:opacity-50"
+                style={{ background: accent, color: onAccent }}
+              >
+                <Send className="size-[18px]" />
+              </button>
+            </form>
+          </>
         )}
         <div className="mt-1.5 flex items-center justify-between gap-2 text-[0.74rem] text-muted-foreground">
           {status === "bot" && !stopped && !locked ? (

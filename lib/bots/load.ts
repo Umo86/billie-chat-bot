@@ -1,4 +1,5 @@
 import "server-only";
+import { IHS_MANUAL_SLUG } from "@/lib/chat/ihs-guide";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { bots, knowledgeBases } from "@/lib/db/schema";
@@ -36,6 +37,9 @@ export async function answerBotFor(bot: BotRow): Promise<AnswerBot> {
   return {
     id: bot.id,
     name: bot.name,
+    // Temporary manual-only mode for the IHS Christmas exhibitor bot.
+    // Use the same mode for public chats, staff previews and test runs.
+    manualOnly: bot.slug === IHS_MANUAL_SLUG,
     audience: bot.audience,
     showName: bot.showName,
     tone: bot.tone,
