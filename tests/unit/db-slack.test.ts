@@ -246,9 +246,9 @@ describe.skipIf(!hasDb)("chats that need a person, in Slack", () => {
     const bot = await slackBot(NEVER);
     const { conversation } = await startConversation({ bot, channel: "web" });
     const turn = await handover(bot, conversation.id, "asked_for_person");
-    // An exhibitor bot asks for their name, email and stand.
+    // Exhibitors can be reached by phone or email.
     expect(turn.status).toBe("collecting");
-    expect(turn.form?.fields).toEqual(["name", "email", "stand"]);
+    expect(turn.form?.fields).toEqual(["name", "email", "phone", "stand"]);
     await submitDetails(bot, conversation.id, {
       name: "Sam Patel",
       email: "sam@acme.test",
@@ -273,7 +273,14 @@ describe.skipIf(!hasDb)("chats that need a person, in Slack", () => {
     const { conversation } = await startConversation({ bot, channel: "web" });
     await db
       .update(conversations)
-      .set({ contact: { name: "Sam Patel", email: "sam@acme.test", stand: "B12" } })
+      .set({
+        contact: {
+          name: "Sam Patel",
+          email: "sam@acme.test",
+          phone: "020 7946 0123",
+          stand: "B12",
+        },
+      })
       .where(eq(conversations.id, conversation.id));
     const turn = await handover(bot, conversation.id, "asked_for_person");
     expect(turn.status).toBe("ticket");

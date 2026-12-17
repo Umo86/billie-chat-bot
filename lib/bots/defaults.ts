@@ -18,13 +18,19 @@ export const FIELD_LABEL: Record<ContactField, string> = {
   phone: "Phone",
 };
 
+export const EXHIBITOR_CONTACT: ContactField[] = ["name", "email", "phone", "stand"];
+export function handoverFields(bot: { audience: string; rules: BotRules }): ContactField[] {
+  if (bot.audience !== "exhibitors") return bot.rules.collect;
+  return [...EXHIBITOR_CONTACT, ...bot.rules.collect.filter((f) => f === "company")];
+}
+
 export function defaultRules(audience: "visitors" | "exhibitors"): BotRules {
   return {
     alwaysHuman:
       audience === "visitors" ? ALWAYS_HUMAN_DEFAULT.slice(0, 3) : ALWAYS_HUMAN_DEFAULT.slice(),
     hours: { days: [1, 2, 3, 4, 5], start: "09:00", end: "17:00" },
-    // Outside working hours: visitors leave a number to call back; exhibitors, their stand.
-    collect: audience === "visitors" ? ["name", "email", "phone"] : ["name", "email", "stand"],
+    // The web form also applies these requirements to bots created before telephone was added.
+    collect: audience === "visitors" ? ["name", "email", "phone"] : [...EXHIBITOR_CONTACT],
     promise: "by the next working day",
   };
 }
@@ -79,7 +85,7 @@ export const BOT_TYPES: Record<
     where: "In BluePrint, the exhibitor manual",
     about:
       "Answers exhibitors about build-up, deliveries, badges, stand rules and orders. Exhibitors signed in from BluePrint get answers about their own stand.",
-    outOfHours: "Outside working hours it takes their name, email and stand number.",
+    outOfHours: "Outside working hours it takes their name, email, phone and stand number.",
   },
   visitors: {
     label: "Visitor chatbot",
@@ -108,7 +114,11 @@ export function forNewType(
   return {
     rules: {
       ...current.rules,
-      collect: sameSet(current.rules.collect, was.collect) ? now.collect : current.rules.collect,
+      collect:
+        sameSet(current.rules.collect, was.collect) ||
+        (from === "exhibitors" && sameSet(current.rules.collect, ["name", "email", "stand"]))
+          ? now.collect
+          : current.rules.collect,
       alwaysHuman: sameSet(current.rules.alwaysHuman, was.alwaysHuman)
         ? now.alwaysHuman
         : current.rules.alwaysHuman,

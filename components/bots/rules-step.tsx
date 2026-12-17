@@ -7,7 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ui/bits";
 import { Field, Input } from "@/components/ui/form";
 import { useRunner } from "@/components/ui/use-runner";
-import { ALWAYS_HUMAN_DEFAULT, CONTACT_FIELDS, FIELD_LABEL } from "@/lib/bots/defaults";
+import {
+  EXHIBITOR_CONTACT,
+  ALWAYS_HUMAN_DEFAULT,
+  CONTACT_FIELDS,
+  FIELD_LABEL,
+} from "@/lib/bots/defaults";
 import { updateBotAction } from "@/app/actions/bots";
 import type { BotRules, ContactField } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -25,10 +30,12 @@ const DAYS = [
 export function RulesStep({
   botId,
   initial,
+  exhibitor,
   canEdit,
 }: {
   botId: string;
   initial: BotRules;
+  exhibitor: boolean;
   canEdit: boolean;
 }) {
   const router = useRouter();
@@ -203,8 +210,9 @@ export function RulesStep({
         <div>
           <h2 className="text-[1.05rem]">Outside working hours</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Billie asks for these details so the team can reply later, and when nobody answers a
-            live chat within 5 minutes.
+            Billie opens the follow-up form for unanswered questions outside these hours or after a
+            five-minute wait for live support. Exhibitor forms require a name, email, telephone and
+            stand number.
           </p>
         </div>
         <div className="flex flex-wrap gap-x-5 gap-y-2">
@@ -214,7 +222,7 @@ export function RulesStep({
                 type="checkbox"
                 className="size-4 accent-[var(--color-primary)]"
                 checked={rules.collect.includes(f)}
-                disabled={!canEdit}
+                disabled={!canEdit || (exhibitor && EXHIBITOR_CONTACT.includes(f))}
                 onChange={(e) =>
                   setRules((r) => ({
                     ...r,

@@ -86,8 +86,8 @@ describe.skipIf(!hasDb)("conversations (Postgres, stand-in Claude)", () => {
       text: "Can I speak to a person please?",
     });
     expect(t.status).toBe("collecting");
-    // An exhibitor bot asks for their name, email and stand.
-    expect(t.form?.fields).toEqual(["name", "email", "stand"]);
+    // Exhibitors can be reached by phone or email.
+    expect(t.form?.fields).toEqual(["name", "email", "phone", "stand"]);
     expect(t.messages.at(-1)?.text).toMatch(/Nobody from the team is online/);
 
     const bad = cleanContact(bot.rules.collect, { name: "", email: "nope" });

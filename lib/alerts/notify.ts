@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq, gte } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { bots, conversations, slackThreads } from "@/lib/db/schema";
+import { peopleOnBot } from "@/lib/auth/bots";
 import { appUrl, emailConfigured } from "@/lib/config";
 import { getSettings } from "@/lib/settings";
 import { REASON_LABEL, type HandoverReason } from "@/lib/conversations/handover";
@@ -96,12 +97,13 @@ async function alreadyInSlack(
 /** What the team is told about a chat, and who handles its topic. */
 async function alertFor(conv: typeof conversations.$inferSelect, kind: "live" | "ticket") {
   const bot = await db.query.bots.findFirst({ where: eq(bots.id, conv.botId) });
-  const routed = await routeFor(conv.botId, [conv.firstQuestion, ...(await visitorWords(conv.id))]);
+  const words = await visitorWords(conv.id);
+  const routed = await routeFor(conv.botId, [conv.firstQuestion, ...words]);
   const alert: HandoverAlert = {
     kind,
     routed: routed && { topic: routed.topic, name: routed.name },
     botName: bot?.name ?? "Billie",
-    question: conv.firstQuestion,
+    question: words[0] || conv.firstQuestion,
     reason: conv.handoverReason
       ? REASON_LABEL[conv.handoverReason as HandoverReason]
       : "Needs a person",
@@ -131,7 +133,23 @@ export async function notifyHandover(
   if (!conv || !stillNeeds(conv.status, kind)) return;
   const { bot, routed, alert } = await alertFor(conv, kind);
   // Who handles its topic goes first, and has the chat if nobody else does yet.
+  if (!bot || bot.deletedAt || conv.channel === "try") return;
   if (routed) await assignByRoute(conv.id, routed);
+  else if (!conv.assignedTo) {
+    const members = (await peopleOnBot(conv.botId)).filter((p) => p.role !== "admin");
+    if (members.length === 1)
+      await assignByRoute(conv.id, { ...members[0], userId: members[0].id, topic: "bot support" });
+  }
+  // Queue before third-party chat transports. Resolve recipients again when sending.
+  if (emailConfigured())
+    await enqueue(
+      "alert_email",
+      { conversationId: conv.id, kind },
+      {
+        dedupeKey: `alert-email:${conv.id}:${kind}:${conv.handoverAt?.getTime() ?? 0}`,
+        once: true,
+      },
+    );
 
   // Slack, once it's connected: the chat in the event's channel, answered in its thread.
   // A retry finds it already posted, so it never posts twice. When Slack can't take it,
@@ -192,16 +210,6 @@ export async function notifyHandover(
       failures.push(err instanceof Error ? err.message : String(err)),
     );
   }
-  // The alert email, once for each handover: its own job, so nothing above stops it.
-  if (emailConfigured() && (await alertTo()).length)
-    await enqueue(
-      "alert_email",
-      { conversationId: conv.id, kind },
-      {
-        dedupeKey: `alert-email:${conv.id}:${kind}:${conv.handoverAt?.getTime() ?? 0}`,
-        once: true,
-      },
-    );
   if (failures.length) throw new Error(failures.join("; "));
   if (retry) throw retry;
 }
@@ -214,9 +222,38 @@ export async function sendAlertEmail(
   const conv = await db.query.conversations.findFirst({
     where: eq(conversations.id, conversationId),
   });
-  const to = await alertTo();
-  if (!conv || !emailConfigured() || !to.length) return;
-  const { alert } = await alertFor(conv, kind);
-  const { title, lines } = alertText(alert);
-  await sendEmail({ to, subject: title, text: `${lines.join("\n")}\n\n${alert.link}` });
+  if (!conv || conv.channel === "try" || !stillNeeds(conv.status, kind) || !emailConfigured())
+    return;
+  const { bot, alert, routed } = await alertFor(conv, kind);
+  if (!bot || bot.deletedAt) return;
+  const active = await peopleOnBot(conv.botId);
+  const owner = active.find((p) => p.id === (conv.assignedTo ?? routed?.userId));
+  const members = active.filter((p) => p.role !== "admin");
+  const targets = owner ? [owner] : members.length ? members : active;
+  const additional = await alertTo();
+  const to = new Set(
+    [...targets.map((p) => p.email), ...additional]
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean),
+  );
+  const { title } = alertText(alert);
+  // Keep visitor details behind the authenticated inbox link, including for
+  // installations with general notification mailboxes.
+  const failures: unknown[] = [];
+  for (const recipient of to)
+    await sendEmail({
+      to: recipient,
+      subject: title,
+      text: [
+        kind === "live"
+          ? "A visitor is waiting for live support."
+          : "Someone has left a question for your team.",
+        "Open Billie to see the question and contact details.",
+        alert.link,
+      ].join("\n\n"),
+      idempotencyKey: ["support", conv.id, kind, conv.handoverAt?.getTime() ?? 0, recipient]
+        .join("-")
+        .slice(0, 250),
+    }).catch((err) => failures.push(err));
+  if (failures.length) throw failures[0];
 }

@@ -71,8 +71,9 @@ export function PeopleStep({
         <div>
           <h2 className="text-[1.05rem]">Who works on {botName}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Only the people here see this bot&apos;s chats, requests and emails, and get its Teams
-            messages. Editors can also change the bot and its knowledge, and put it live.
+            Select the agents and editors responsible for live chats and follow-ups. Their dashboard
+            shows outstanding questions and contact details. One assigned person receives the queue,
+            or several can share it. Topic rules below take priority.
           </p>
         </div>
         {!canManage ? <Note>Only admins choose who works on a bot.</Note> : null}
@@ -117,7 +118,7 @@ export function PeopleStep({
             href={"/settings?tab=team&bot=" + botId + "#add-user"}
             className="self-start font-semibold text-primary hover:underline"
           >
-            + Add user to this bot
+            + Invite a support agent
           </Link>
         )}
         {admins.length ? (
@@ -147,8 +148,16 @@ export function PeopleStep({
         canEdit={canRoute}
       />
       <div>
-        <Button asChild>
-          <Link href={`/bots/${botId}?step=email`}>Continue to Email</Link>
+        <Button
+          variant="primary"
+          disabled={pending}
+          onClick={() => {
+            const next = () => router.push(`/bots/${botId}?step=email`);
+            if (!canManage || others.every((p) => p.onBot === on.includes(p.id))) next();
+            else run(() => setBotPeopleAction({ botId, userIds: on }), { done: next });
+          }}
+        >
+          Save and continue
         </Button>
       </div>
     </div>

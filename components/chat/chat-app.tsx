@@ -1053,12 +1053,17 @@ export function ChatApp({
               aria-label="Leave your details"
             >
               <p className="text-[0.92rem] font-semibold">
-                Nobody is free right now. Leave your details and the team will reply {form.promise}.
+                Send your question to the event team. They’ll use these details to contact you{" "}
+                {form.promise}.
               </p>
               {form.fields.map((f) => (
                 <label key={f} className="flex flex-col gap-1 text-[0.85rem] font-semibold">
                   {FIELD_LABEL[f]}
-                  {f === "name" || f === "email" ? "" : " (optional)"}
+                  {f === "name" ||
+                  f === "email" ||
+                  (bot.audience === "exhibitors" && (f === "stand" || f === "phone"))
+                    ? ""
+                    : " (optional)"}
                   <input
                     name={f}
                     type={f === "email" ? "email" : f === "phone" ? "tel" : "text"}
@@ -1073,8 +1078,12 @@ export function ChatApp({
                               ? "organization"
                               : "off"
                     }
-                    required={f === "name" || f === "email"}
-                    maxLength={200}
+                    required={
+                      f === "name" ||
+                      f === "email" ||
+                      (bot.audience === "exhibitors" && (f === "stand" || f === "phone"))
+                    }
+                    maxLength={f === "phone" ? 25 : 200}
                     aria-invalid={!!fieldErrors[f]}
                     className="rounded-[9px] border border-input bg-card px-3 py-2 text-[0.94rem] font-normal"
                   />
@@ -1147,7 +1156,7 @@ export function ChatApp({
               </button>
             ) : null}
           </div>
-        ) : (
+        ) : status === "collecting" ? null : (
           <>
             {status === "bot" &&
               bot.slug === IHS_MANUAL_SLUG &&

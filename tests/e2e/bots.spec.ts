@@ -413,6 +413,7 @@ test("a visitor chats on the chat page: answer, rating, then the team", async ({
   await expect(form).toBeVisible({ timeout: 20_000 });
   await form.getByLabel("Name").fill("Priya Shah");
   await form.getByLabel("Email").fill("priya@acme"); // the browser accepts this; Billie asks again
+  await form.getByLabel("Phone").fill("020 7946 0118");
   await form.getByLabel("Stand number").fill("B12");
   await expect(form.getByLabel(/Company/)).toHaveCount(0);
   await form.getByRole("button", { name: "Send my details" }).click();

@@ -132,7 +132,7 @@ export async function createInvitation(
         text: `Hi ${name.split(" ")[0]},\n\n${
           existing
             ? "Use this link to sign in to Billie again:"
-            : `${actor.name} invited you to Billie, the Media10 chat and email assistant. Use this link to choose your password and sign in:`
+            : `${actor.name} invited you to Billie - Event Chat Bot. Follow this private link to set your password and open your dashboard.`
         }\n\n${link}\n\nThe link works once and expires in ${INVITE_DAYS} days.`,
       });
       emailed = true;

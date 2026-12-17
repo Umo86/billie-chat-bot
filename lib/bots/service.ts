@@ -1,11 +1,18 @@
 import "server-only";
 import { and, eq, isNull } from "drizzle-orm";
 import { db, type Tx } from "@/lib/db/client";
-import { blueprintLinks, bots, deadlines, exhibitorLists, exhibitors } from "@/lib/db/schema";
+import {
+  users,
+  blueprintLinks,
+  bots,
+  deadlines,
+  exhibitorLists,
+  exhibitors,
+} from "@/lib/db/schema";
 import { writeAudit } from "@/lib/audit";
 import { answerQuestion } from "@/lib/ai/answer";
 import { normaliseDomain } from "@/lib/chat/domains";
-import type { Actor } from "@/lib/authz";
+import { assertCan, type Actor } from "@/lib/authz";
 import type {
   BotLink,
   BotRules,
@@ -83,7 +90,7 @@ export type BotPatch = Partial<
   }
 >;
 
-export async function createBot(actor: Actor, look: BotLook): Promise<string> {
+export async function createBot(actor: Actor, look: BotLook, supportId?: string): Promise<string> {
   const taken = (await db.select({ slug: bots.slug }).from(bots)).map((r) => r.slug);
   const { showDays, ...rest } = look;
   return db.transaction(async (tx) => {
@@ -101,6 +108,22 @@ export async function createBot(actor: Actor, look: BotLook): Promise<string> {
     await createBotKnowledgeBase(tx, bot, actor.id);
     // Whoever makes a bot works on it.
     await addToBot(tx, bot.id, actor.id, actor.id);
+    if (supportId) {
+      assertCan(actor, "team.manage");
+      const person = await tx.query.users.findFirst({
+        where: and(eq(users.id, supportId), eq(users.status, "active")),
+      });
+      if (!person || person.role === "admin")
+        throw new UserError("Choose an active editor or agent.");
+      await addToBot(tx, bot.id, supportId, actor.id);
+      await writeAudit(tx, {
+        actorUserId: actor.id,
+        entityType: "bot",
+        entityId: bot.id,
+        action: "update",
+        summary: "Assigned support to " + person.fullName,
+      });
+    }
     await writeAudit(tx, {
       actorUserId: actor.id,
       entityType: "bot",

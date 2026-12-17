@@ -1,3 +1,4 @@
+import { handoverFields } from "@/lib/bots/defaults";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -263,7 +264,12 @@ export default async function BotPage({
     const people = await mailboxManagers(bot.id);
     body = (
       <div className="flex flex-col gap-4">
-        <RulesStep botId={bot.id} initial={bot.rules} canEdit={canEdit} />
+        <RulesStep
+          botId={bot.id}
+          exhibitor={bot.audience === "exhibitors"}
+          initial={{ ...bot.rules, collect: handoverFields(bot) }}
+          canEdit={canEdit}
+        />
         <LinksPanel botId={bot.id} audience={bot.audience} initial={bot.links} canEdit={canEdit} />
         <RequestsPanel
           botId={bot.id}
@@ -426,7 +432,16 @@ export default async function BotPage({
           </span>
         }
       />
-      {sp.created ? <Note tone="good">Bot created. Next, choose how it comes across.</Note> : null}
+      {sp.created ? (
+        <Note tone="good">
+          Bot created.{" "}
+          {can(actor, "team.manage") ? (
+            <a className="font-semibold underline" href={`/bots/${bot.id}?step=people`}>
+              Assign support or invite an agent
+            </a>
+          ) : null}
+        </Note>
+      ) : null}
       {sp.copied ? (
         <Note tone="good">
           Copied. Its knowledge, rules, requests, test questions and people came across. Check the

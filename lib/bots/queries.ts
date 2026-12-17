@@ -63,11 +63,33 @@ export async function botCards(ids: string[] | null): Promise<BotCardData[]> {
 }
 
 /** What's waiting on the actor's bots (null is every bot). */
+export async function supportQueue(ids: string[] | null) {
+  return query<{
+    id: string;
+    name: string;
+    status: "waiting" | "ticket";
+    contact: import("@/lib/types").ContactDetails;
+    question: string;
+    owner: string | null;
+    at: Date;
+  }>(
+    db,
+    sql`
+ SELECT c.id,b.name,c.status,c.contact,u.full_name AS owner,c.last_message_at AS at,
+ coalesce((SELECT left(m.text,300) FROM messages m WHERE m.conversation_id=c.id AND m.role='visitor' ORDER BY m.created_at DESC LIMIT 1),c.first_question) AS question
+ FROM conversations c JOIN bots b ON b.id=c.bot_id
+ LEFT JOIN users u ON u.id=c.assigned_to AND u.status='active'
+ WHERE b.deleted_at IS NULL AND c.channel <> 'try' AND c.status IN ('waiting','ticket')
+ AND ${inBots(ids, sql`c.bot_id`)}
+ ORDER BY c.status='waiting' DESC,c.last_message_at ASC LIMIT 6`,
+  );
+}
+
 export async function homeCounters(ids: string[] | null) {
   const [row] = await query<{ waiting: number; emails: number; gaps: number }>(
     db,
     sql`SELECT
-      (SELECT count(*)::int FROM conversations WHERE status IN ('waiting', 'ticket') AND ${inBots(ids, sql`bot_id`)}) AS waiting,
+      (SELECT count(*)::int FROM conversations WHERE channel <> 'try' AND bot_id IN (SELECT id FROM bots WHERE deleted_at IS NULL) AND status IN ('waiting', 'ticket') AND ${inBots(ids, sql`bot_id`)}) AS waiting,
       (SELECT count(*)::int FROM email_threads WHERE status IN ('draft_ready', 'needs_you', 'failed') AND ${inBots(ids, sql`bot_id`)}) AS emails,
       (SELECT count(*)::int FROM gaps WHERE status = 'open' AND ${inBots(ids, sql`bot_id`)}) AS gaps`,
   );

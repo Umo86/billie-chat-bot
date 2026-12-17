@@ -1,3 +1,4 @@
+import { handoverFields } from "@/lib/bots/defaults";
 import "server-only";
 import { and, asc, desc, eq, gt, inArray, lt, sql } from "drizzle-orm";
 import { db, type Tx } from "@/lib/db/client";
@@ -27,7 +28,7 @@ import type {
 } from "@/lib/types";
 import { stoppedLine, SUSPICIOUS_LIMIT } from "@/lib/chat/safety";
 import { queueLead } from "@/lib/crm/leads";
-import { appUrl, emailConfigured } from "@/lib/config";
+import { appUrl, emailConfigured, manualMode } from "@/lib/config";
 import { offerFor, requestRef } from "@/lib/requests/rules";
 import {
   afterAnswer,
@@ -158,7 +159,7 @@ export async function view(rows: MessageRow[]): Promise<VisitorMessage[]> {
 }
 
 function formFor(bot: BotRow): Turn["form"] {
-  return { fields: bot.rules.collect, promise: bot.rules.promise };
+  return { fields: handoverFields(bot), promise: bot.rules.promise };
 }
 
 async function lock(tx: Tx, id: string): Promise<ConversationRow> {
@@ -321,6 +322,19 @@ export async function visitorMessage(input: {
     return out;
   }
 
+  // Never route a staff preview to real agents. WhatsApp has no web form.
+  async function offerHelp(reason: HandoverReason) {
+    if (
+      (input.channel === "web" || input.channel === "hosted") &&
+      !withinHours(input.bot.rules.hours, new Date())
+    ) {
+      const h = await handover(input.bot, convId, reason);
+      out.status = h.status;
+      out.form = h.form;
+      out.messages.push(...h.messages);
+    } else out.offer = { reason };
+  }
+
   // 2. Billie answers.
   let answer;
   // Requests for some stands only (a task for space only stands) are only offered to them.
@@ -343,6 +357,17 @@ export async function visitorMessage(input: {
     out.messages.push(...(await view([row])));
     out.locked = line;
     return out;
+  }
+  // The offline matcher cannot infer requests for a live agent.
+  if (
+    manualMode() &&
+    (input.channel === "hosted" || input.channel === "web") &&
+    /^(?:hi[, ]+)?(?:please )?(?:(?:can|could|may) (?:i|we) |i(?:'d like| want| need) to )?(?:(?:speak|talk|chat) (?:to|with) )?(?:an? |the )?(?:real |live |support )?(?:agent|human|person|team|customer service)(?: please)?[.?! ]*$/i.test(
+      text.trim(),
+    )
+  ) {
+    const h = await handover(input.bot, convId, "asked_for_person");
+    return { ...out, status: h.status, form: h.form, messages: [...out.messages, ...h.messages] };
   }
   try {
     const answerBot = await answerBotFor(input.bot);
@@ -373,7 +398,7 @@ export async function visitorMessage(input: {
       }),
     );
     out.messages.push(...(await view([failed])));
-    out.offer = { reason: "ai_unavailable" };
+    await offerHelp("ai_unavailable");
     return out;
   }
 
@@ -418,7 +443,7 @@ export async function visitorMessage(input: {
   } else if (decision.kind === "offer") {
     if (input.channel !== "try" || answer.meta.model !== "manual-faq")
       await recordGap(input.bot.id, text);
-    out.offer = { reason: decision.reason };
+    await offerHelp(decision.reason);
   } else if (decision.kind === "now") {
     const h = await handover(input.bot, convId, decision.reason);
     out.status = h.status;
@@ -440,7 +465,7 @@ async function ticketWithoutForm(
   opening: string,
 ): Promise<{ status: ConversationStatus; line: MessageRow } | null> {
   const contact = c.contact as ContactDetails;
-  if (c.channel !== "whatsapp" && !contactComplete(bot.rules.collect, contact)) return null;
+  if (c.channel !== "whatsapp" && !contactComplete(handoverFields(bot), contact)) return null;
   const status = await move(tx, c, "details_left");
   if (status !== "ticket") return null;
   const where =
@@ -482,7 +507,7 @@ export async function handover(
       );
       if (ticket) {
         status = ticket.status;
-        if (suggestStraightAway(reason)) await queueSuggestion(tx, c.id);
+        if (!manualMode() && suggestStraightAway(reason)) await queueSuggestion(tx, c.id);
         return { status, rows: [ticket.line], changed: true };
       }
     }
@@ -505,7 +530,7 @@ export async function handover(
       );
     }
     // A suggested reply from the knowledge, ready for whoever picks it up (when it can help).
-    if (suggestStraightAway(reason)) await queueSuggestion(tx, c.id);
+    if (!manualMode() && suggestStraightAway(reason)) await queueSuggestion(tx, c.id);
     return { status, rows: [line], changed: true };
   });
   if (result.changed) await kickJobs();
@@ -525,6 +550,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export function cleanContact(
   fields: ContactField[],
   input: Partial<Record<ContactField, unknown>>,
+  exhibitorFollowUp = false,
 ): { contact: ContactDetails; errors: Partial<Record<ContactField, string>> } {
   const contact: ContactDetails = {};
   const errors: Partial<Record<ContactField, string>> = {};
@@ -541,6 +567,11 @@ export function cleanContact(
   }
   if (contact.phone && !/^[+()\d\s-]{6,25}$/.test(contact.phone))
     errors.phone = "That phone number doesn't look right.";
+  if (exhibitorFollowUp) {
+    if (!contact.stand) errors.stand = "Add your stand number.";
+    if (!contact.phone || contact.phone.replace(/\D/g, "").length < 6)
+      errors.phone = "Enter a telephone number with at least six digits.";
+  }
   return { contact, errors };
 }
 
@@ -915,6 +946,7 @@ export async function staffReply(
       if (c.channel === "whatsapp") return "whatsapp";
       const contact = c.contact as ContactDetails;
       return (c.channel === "web" || c.channel === "hosted") &&
+        emailConfigured() &&
         Boolean(contact.email) &&
         ["ticket", "replied"].includes(status)
         ? "email"

@@ -1,3 +1,4 @@
+import { handoverFields } from "@/lib/bots/defaults";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { appUrl } from "@/lib/config";
@@ -434,7 +435,11 @@ export async function POST(request: Request, ctx: Ctx): Promise<Response> {
     if (action === "details") {
       const parsed = detailsBody.safeParse(body);
       if (!parsed.success) return problem(400, "Check your details.");
-      const { contact, errors } = cleanContact(bot.rules.collect, parsed.data.contact);
+      const { contact, errors } = cleanContact(
+        handoverFields(bot),
+        parsed.data.contact,
+        bot.audience === "exhibitors",
+      );
       if (Object.keys(errors).length)
         return problem(400, "Check your details.", { fieldErrors: errors });
       return json(await submitDetails(bot, conversation.id, contact));

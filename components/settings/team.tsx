@@ -44,7 +44,7 @@ export function Team({
 }) {
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
-  const [role, setRole] = useState<Role>(initialBot ? "editor" : "agent");
+  const [role, setRole] = useState<Role>("agent");
   const [botIds, setBotIds] = useState<string[]>(initialBot ? [initialBot] : []);
   const [link, setLink] = useState<{ link: string; emailed: boolean } | null>(null);
   const [person, setPerson] = useState("");
@@ -71,8 +71,9 @@ export function Team({
           Add user
         </h2>
         <p className="text-sm text-muted-foreground">
-          Choose Editor to let someone manage bots. Agents handle conversations. Admins have full
-          access.
+          Agents answer live chats and follow up on enquiries for their assigned bots. Editors can
+          also manage those bots. Admins have full access. Each person sets their own password
+          through a private invitation.
         </p>
         <form
           id="invite-user"

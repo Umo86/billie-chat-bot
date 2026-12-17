@@ -1,3 +1,4 @@
+import { handoverFields } from "@/lib/bots/defaults";
 import "server-only";
 import { getActor } from "@/lib/auth/actor";
 import { mayOnBot } from "@/lib/auth/bots";
@@ -90,7 +91,7 @@ export async function publicBot(bot: BotRow, pageUrl: string | null = null): Pro
     // The widget picks the nudge for the page it's on (public/widget.js).
     nudges: pageNudges(bot.pageStarters),
     consent: s.consentText,
-    collect: bot.rules.collect,
+    collect: handoverFields(bot),
     promise: bot.rules.promise,
     live: bot.status === "live",
     // The "Your stand" button: exhibitors sign in for answers from their own record.

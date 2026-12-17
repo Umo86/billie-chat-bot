@@ -164,11 +164,13 @@ function ColourPicker({
 type Draft = Omit<Look, "audience"> & { audience: Look["audience"] | null };
 
 export function LookForm({
+  support,
   botId,
   initial,
   hasTeamsChannel = false,
   live = false,
 }: {
+  support?: { id: string; fullName: string; email: string; role: string }[];
   botId?: string;
   initial?: Look;
   /** The event's Teams channel is set (Email step): where the morning post goes. */
@@ -177,6 +179,7 @@ export function LookForm({
   live?: boolean;
 }) {
   const router = useRouter();
+  const [supportId, setSupportId] = useState("");
   const [look, setLook] = useState<Draft>(
     initial ?? {
       name: "",
@@ -243,7 +246,7 @@ export function LookForm({
         },
       });
     } else {
-      run(() => createBotAction(payload), {
+      run(() => createBotAction({ ...payload, supportId: supportId || undefined }), {
         failed: (r) => !r.ok && setErrors(r.fieldErrors ?? {}),
         done: (d) => d?.id && router.push(`/bots/${d.id}?step=personality&created=1`),
       });
@@ -777,6 +780,30 @@ export function LookForm({
           ) : null}
         </fieldset>
         <div>
+          {support && (
+            <div className="mb-5 rounded-xl bg-muted p-4">
+              <label htmlFor="support-member" className="font-semibold">
+                Customer support
+              </label>
+              <select
+                id="support-member"
+                value={supportId}
+                onChange={(e) => setSupportId(e.target.value)}
+                className="mt-2 w-full rounded-lg border border-input bg-card p-2.5"
+              >
+                <option value="">Admins only for now</option>
+                {support.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.fullName || p.email} · {p.role}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Agents handle live chats and follow-ups. Editors also manage the bot. To invite
+                someone new, open People after creating the bot.
+              </p>
+            </div>
+          )}
           <Button type="submit" variant="primary" disabled={pending || !look.name.trim()}>
             {botId ? "Save" : "Create bot and continue"}
           </Button>

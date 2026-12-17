@@ -1,3 +1,4 @@
+import { emailConfigured } from "@/lib/config";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, Globe, MessageCircle, Smartphone } from "lucide-react";
@@ -46,11 +47,13 @@ function replyHint(
       ? "Your reply is sent to them on WhatsApp."
       : "WhatsApp only allows replies within 24 hours of their last message. Call or email them instead.";
   if (status === "ticket" || status === "replied")
-    return contact.email
-      ? `They've left the chat, so your reply is emailed to ${contact.email}.`
-      : contact.phone
-        ? `They left no email. Call them on ${contact.phone}.`
-        : null;
+    return !emailConfigured() || channel === "try"
+      ? "Your reply appears in the chat only. If they have left, use the contact links above to follow up."
+      : contact.email
+        ? `They've left the chat, so your reply is emailed to ${contact.email}.`
+        : contact.phone
+          ? `They left no email. Call them on ${contact.phone}.`
+          : null;
   if (status === "bot") return "Replying takes this chat over from Billie.";
   return "They see your reply in the chat straight away.";
 }
@@ -101,7 +104,7 @@ export default async function InboxPage({
       />
       <PageHeader
         title="Inbox"
-        lede="Chats with your bots that need a person. Reply here (or in Slack, once it's connected) and it reaches them in the chat, on WhatsApp, or by email if they've gone."
+        lede="Answer live chats and follow up with people who left their details. Open a conversation to see how your reply will reach them."
         actions={
           <div className="flex flex-wrap items-center gap-3">
             <BotFilter

@@ -1,3 +1,5 @@
+import { can } from "@/lib/authz";
+import { db } from "@/lib/db/client";
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/ui/bits";
 import { LookForm } from "@/components/bots/look-form";
@@ -7,15 +9,22 @@ import { requireActor } from "@/lib/auth/actor";
 export const metadata: Metadata = { title: "New bot" };
 
 export default async function NewBotPage() {
-  await requireActor("bots.edit");
+  const actor = await requireActor("bots.edit");
+  const support = can(actor, "team.manage")
+    ? await db.query.users.findMany({
+        columns: { id: true, fullName: true, email: true, role: true },
+        where: (u, { and, eq, ne }) => and(eq(u.status, "active"), ne(u.role, "admin")),
+        orderBy: (u, { asc }) => asc(u.fullName),
+      })
+    : undefined;
   return (
     <>
       <PageHeader
         title="New bot"
-        lede="First choose the kind: an exhibitor chatbot for BluePrint, the exhibitor manual, or a visitor chatbot for the event website. Then eight short steps: how it looks, how it comes across, what it knows, when it passes to a person, who works on it, its email, a test, then the code for the site. Exhibitor chatbots also have a step for the exhibitor list."
+        lede="Choose your audience, add event details and assign support. You can invite a new team member in the People step."
       />
       <WizardSteps current="look" />
-      <LookForm />
+      <LookForm support={support} />
     </>
   );
 }

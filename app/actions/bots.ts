@@ -250,14 +250,17 @@ function refresh(id?: string) {
 }
 
 // A new bot needs the event team's email: suspicious chats are sent there.
-const newBot = look.refine((d) => Boolean(d.contactEmail), {
-  path: ["contactEmail"],
-  error: "Enter the event team's email. Billie gives it to anyone it can't help.",
-});
+const newBot = look
+  .extend({ supportId: z.uuid().optional() })
+  .refine((d) => Boolean(d.contactEmail), {
+    path: ["contactEmail"],
+    error: "Enter the event team's email. Billie gives it to anyone it can't help.",
+  });
 
 export async function createBotAction(input: unknown) {
   return runAction("bots.edit", newBot, input, async (actor, data) => {
-    const id = await createBot(actor, data);
+    const { supportId, ...look } = data;
+    const id = await createBot(actor, look, supportId);
     refresh();
     return { id };
   });

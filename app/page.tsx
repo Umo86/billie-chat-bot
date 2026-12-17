@@ -19,7 +19,9 @@ import { getActor } from "@/lib/auth/actor";
 import { Workspace } from "@/components/shell/workspace";
 import { Landing } from "@/components/home/landing";
 import { can, worksOnEveryBot } from "@/lib/authz";
-import { botCards, homeCounters } from "@/lib/bots/queries";
+import { SupportQueue } from "@/components/inbox/support-queue";
+import { AutoRefresh } from "@/components/ui/auto-refresh";
+import { botCards, homeCounters, supportQueue } from "@/lib/bots/queries";
 import { BOT_TYPES } from "@/lib/bots/defaults";
 import { myBotIds } from "@/lib/auth/bots";
 import { timeAgo } from "@/lib/time";
@@ -38,10 +40,11 @@ export default async function HomePage({
   const params = await searchParams;
   const canBots = can(actor, "bots.view");
   const ids = await myBotIds(actor);
-  const [counters, bots, reminders] = await Promise.all([
+  const [counters, bots, reminders, queue] = await Promise.all([
     homeCounters(ids),
     canBots ? botCards(ids) : Promise.resolve([]),
     can(actor, "reminders.send") ? remindersToCheck(ids) : Promise.resolve([]),
+    supportQueue(ids),
   ]);
 
   const tiles = [
@@ -49,14 +52,14 @@ export default async function HomePage({
       n: counters.waiting,
       label: "Chats waiting",
       icon: Inbox,
-      color: "bg-[#d6f5ea] text-[#125e4d]",
+      color: "bg-[#deebff] text-[#184fb5]",
       href: "/inbox",
     },
     {
       n: counters.emails,
       label: "Emails to check",
       icon: Mail,
-      color: "bg-[#e6e4ff] text-[#564497]",
+      color: "bg-[#e6f7ce] text-[#385e0f]",
       href: "/emails",
     },
     ...(canBots
@@ -65,7 +68,7 @@ export default async function HomePage({
             n: counters.gaps,
             label: "Unanswered questions",
             icon: CircleHelp,
-            color: "bg-[#ffefc1] text-[#7b4c01]",
+            color: "bg-[#e8edf6] text-[#283f65]",
             href: "/knowledge?tab=gaps",
           },
         ]
@@ -74,12 +77,13 @@ export default async function HomePage({
 
   return (
     <Workspace>
+      <AutoRefresh active every={20000} />
       <PageHeader
         title={canBots ? "Your bots" : `Hello, ${actor.name.split(" ")[0]}`}
         lede={
           canBots
-            ? "Manage your chatbots and see what needs attention."
-            : "Chats, requests and emails for your bots that need a person are waiting in the Inbox, Requests and Emails."
+            ? "Manage event chatbots, assign support and follow up on questions."
+            : "See live chats and follow-ups for your assigned events. Open the Inbox to reply."
         }
         actions={
           <>
@@ -153,6 +157,7 @@ export default async function HomePage({
         ))}
       </div>
 
+      <SupportQueue rows={queue} total={counters.waiting} showEmpty={!canBots} />
       {canBots ? (
         bots.length ? (
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">

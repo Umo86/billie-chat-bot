@@ -111,7 +111,22 @@ export function ConversationView({
               contact[k] ? (
                 <div key={k} className="flex gap-1">
                   <dt className="text-muted-foreground capitalize">{k}:</dt>
-                  <dd className="break-all">{contact[k]}</dd>
+                  <dd className="break-all">
+                    {k === "email" || k === "phone" ? (
+                      <a
+                        className="font-semibold text-primary underline underline-offset-2"
+                        href={
+                          k === "email"
+                            ? "mailto:" + encodeURIComponent(contact[k]!).replace("%40", "@")
+                            : "tel:" + contact[k]!.replace(/[^0-9+]/g, "")
+                        }
+                      >
+                        {contact[k]}
+                      </a>
+                    ) : (
+                      contact[k]
+                    )}
+                  </dd>
                 </div>
               ) : null,
             )}
